@@ -335,6 +335,14 @@ function ApplicationProgress({
             </p>
           )}
 
+          {suspended && active && (
+            <p className="application-progress__notice">
+              {en
+                ? "You can still withdraw your application while this posting is suspended."
+                : "Bạn vẫn có thể rút đơn ứng tuyển trong thời gian tin bị tạm ngưng."}
+            </p>
+          )}
+
           {((!suspended && detail.canViewCv && detail.cvFileName) || active) && (
             <div className="application-progress__actions">
               {!suspended && detail.canViewCv && detail.cvFileName ? (
@@ -552,7 +560,7 @@ function ApplicationCard({
   return (
     <li
       ref={cardRef}
-      className={`application-card${deadlinePassed ? " application-card--expired" : ""}`}
+      className={`application-card${deadlinePassed ? " application-card--expired" : ""}${suspended ? " application-card--suspended" : ""}`}
       data-targeted={focused || undefined}
     >
       <div className="application-card__head">
@@ -580,16 +588,18 @@ function ApplicationCard({
               <BriefcaseBusiness size={15} aria-hidden="true" />
               <span>{workMode}</span>
             </li>
-            <li
-              className={
-                deadlineLabel === (en ? "No deadline" : "Chưa có hạn nộp")
-                  ? "application-card__meta-item--empty"
-                  : ""
-              }
-            >
-              <CalendarClock size={15} aria-hidden="true" />
-              <span>{deadlineLabel}</span>
-            </li>
+            {deadlineLabel && (
+              <li
+                className={
+                  deadlineLabel === (en ? "No deadline" : "Chưa có hạn nộp")
+                    ? "application-card__meta-item--empty"
+                    : ""
+                }
+              >
+                <CalendarClock size={15} aria-hidden="true" />
+                <span>{deadlineLabel}</span>
+              </li>
+            )}
           </ul>
         </div>
 
@@ -598,7 +608,11 @@ function ApplicationCard({
             <span>{en ? "Applied" : "Ứng tuyển"}</span>{" "}
             <time dateTime={application.appliedAt}>{appliedAt}</time>
           </p>
-          {deadlinePassed ? (
+          {suspended ? (
+            <span className="status-tag status-tag--neutral application-card__expiry">
+              {en ? "Posting suspended" : "Tin tạm ngưng"}
+            </span>
+          ) : deadlinePassed ? (
             <span className="status-tag status-tag--neutral application-card__expiry">
               {en ? "Posting closed" : "Hết hạn ứng tuyển"}
             </span>

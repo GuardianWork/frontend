@@ -16,6 +16,7 @@ test("suspended applications conceal evidence and allow only eligible withdrawal
     status,
     version,
     jobSuspended: true,
+    deadline: "2026-11-15T00:00:00Z",
     appliedAt: "2026-11-01T08:30:00Z",
     cvFileName: "private-resume.pdf",
     canViewCv: true,
@@ -52,6 +53,9 @@ test("suspended applications conceal evidence and allow only eligible withdrawal
     status = current;
     await page.goto("/can/applied?application=suspended-application");
     const card = page.locator(".application-card");
+    await expect(card).toHaveClass(/application-card--suspended/);
+    await expect(card).toHaveCSS("opacity", "1");
+    await expect(card.getByText("Tin tạm ngưng", { exact: true })).toBeVisible();
     await expect(card.locator(".application-card__status-text")).toHaveText(
       "Tin tuyển dụng đang bị tạm ngưng",
     );
@@ -80,18 +84,29 @@ test("suspended applications conceal evidence and allow only eligible withdrawal
       await expect(withdraw).toHaveCount(0);
     } else {
       await expect(withdraw).toBeVisible();
+      await expect(withdraw).toBeEnabled();
+      await expect(
+        card.getByText("Bạn vẫn có thể rút đơn ứng tuyển trong thời gian tin bị tạm ngưng."),
+      ).toBeVisible();
       if (current === "INACTIVE") {
         await page.screenshot({
           path: info.outputPath("candidate-suspended-desktop.png"),
           animations: "disabled",
         });
-        await withdraw.click();
-        await page.getByRole("button", { name: "Xác nhận rút đơn", exact: true }).click();
-        await expect(card.locator(".application-card__status-tag")).toHaveText("Đã rút");
       }
+      await withdraw.click();
+      await page.getByRole("button", { name: "Xác nhận rút đơn", exact: true }).click();
+      await expect(card.locator(".application-card__status-tag")).toHaveText("Đã rút");
+      await expect(withdraw).toHaveCount(0);
     }
   }
-  expect(writes).toEqual([{ version: 2 }]);
+  expect(writes).toEqual([
+    { version: 2 },
+    { version: 3 },
+    { version: 4 },
+    { version: 5 },
+    { version: 6 },
+  ]);
 });
 
 test("fresh application details apply suspension and restoration without reopening the public JD", async ({
@@ -134,6 +149,7 @@ test("fresh application details apply suspension and restoration without reopeni
   });
   await page.goto("/can/applied?application=restore-application");
   const card = page.locator(".application-card");
+  await expect(card).toHaveClass(/application-card--suspended/);
   await expect(card.locator(".application-card__status-text")).toHaveText(
     "Tin tuyển dụng đang bị tạm ngưng",
   );
@@ -141,6 +157,7 @@ test("fresh application details apply suspension and restoration without reopeni
   suspended = false;
   await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
   await expect(card.getByText("Phản hồi từ công ty")).toBeVisible({ timeout: 12000 });
+  await expect(card).not.toHaveClass(/application-card--suspended/);
   await expect(
     card.getByRole("link", { name: "Xem tin tuyển dụng: Chuyên viên kinh doanh" }),
   ).toBeVisible();
