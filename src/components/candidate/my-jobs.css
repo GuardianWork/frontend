@@ -270,6 +270,34 @@
   opacity: 0.6;
 }
 
+/* Mute the posting, keeping application controls at full contrast even after
+   the posting deadline. Suspension does not prevent eligible withdrawals. */
+.candidate-my-jobs .application-card--suspended {
+  opacity: 1;
+  background: var(--color-paper-2);
+  box-shadow: none;
+}
+
+.candidate-my-jobs .application-card--suspended:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+.candidate-my-jobs .application-card--suspended .application-card__title {
+  color: var(--color-ink-2);
+}
+
+.candidate-my-jobs .application-card--suspended .application-card__mark {
+  color: var(--color-ink-2);
+  background: var(--color-paper-3);
+  border-color: var(--color-rule);
+  filter: grayscale(1);
+}
+
+.candidate-my-jobs .application-card--suspended .application-card__receipt {
+  background: var(--color-paper);
+}
+
 /* The application a notification links to: selected, so it stays findable after
    the scroll lands it among its neighbours. */
 .candidate-my-jobs .application-card[data-targeted] {

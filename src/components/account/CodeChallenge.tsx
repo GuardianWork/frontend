@@ -1,7 +1,9 @@
 import { formatAccountTime, type CodeDelivery } from "@/services/accountControl";
+import type { Ref } from "react";
 
 export function CodeChallenge({
   id,
+  inputRef,
   value,
   onChange,
   delivery,
@@ -11,6 +13,7 @@ export function CodeChallenge({
   acknowledgement,
 }: {
   id: string;
+  inputRef?: Ref<HTMLInputElement>;
   value: string;
   onChange: (value: string) => void;
   delivery: CodeDelivery;
@@ -24,6 +27,7 @@ export function CodeChallenge({
       <label htmlFor={id}>Mã xác nhận 6 chữ số</label>
       <input
         id={id}
+        ref={inputRef}
         className="account-code"
         type="text"
         inputMode="numeric"
@@ -38,7 +42,8 @@ export function CodeChallenge({
         aria-describedby={`${id}-hint`}
       />
       <p id={`${id}-hint`} className="account-hint">
-        Dùng mã mới nhất trong email cho đúng thao tác này. Gửi lại sẽ thay thế mã trước đó.
+        Dùng mã mới nhất trong email cho đúng thao tác này. Gửi lại sẽ thay thế mã trước đó. Mã có
+        hiệu lực trong 10 phút và cho phép tối đa 5 lần nhập sai.
         {delivery.expiresAt && (
           <> Hết hạn lúc {formatAccountTime(delivery.expiresAt)} (giờ Việt Nam).</>
         )}
