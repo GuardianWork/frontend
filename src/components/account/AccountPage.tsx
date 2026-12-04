@@ -37,6 +37,9 @@ export function AccountPage({ role = "candidate" }: { role?: "candidate" | "recr
   const [passwordError, setPasswordError] = useState("");
   const [activeSection, setActiveSection] = useState("identity");
   const [closure, setClosure] = useState<ClosureAction | null>(null);
+  const [closureNeedsReload, setClosureNeedsReload] = useState(false);
+  const [closureError, setClosureError] = useState("");
+  const [closureCooldowns, setClosureCooldowns] = useState({ deactivation: 0, deletion: 0 });
   useEffect(() => {
     if (account.data) {
       setFirstName(account.data.firstName);
@@ -122,6 +125,15 @@ export function AccountPage({ role = "candidate" }: { role?: "candidate" | "recr
   const data = account.data;
   const membership = user.activeMembership;
   const blockers = data?.closureBlockers || [];
+  const closureDisabled =
+    !!operation ||
+    account.isFetching ||
+    account.isError ||
+    closureNeedsReload ||
+    !data?.emailVerified ||
+    !data?.closureEligible ||
+    blockers.length > 0 ||
+    data?.selfServiceState !== "ACTIVE";
   return (
     <AdminShell title="Cài đặt tài khoản" role={role}>
       <div className="account-page">
@@ -336,17 +348,28 @@ export function AccountPage({ role = "candidate" }: { role?: "candidate" | "recr
                 )}
               </section>
               <section id="lifecycle" className="account-section" aria-labelledby="lifecycle-title">
-                <h2 id="lifecycle-title">Trạng thái tài khoản</h2>
+                <h2 id="lifecycle-title" tabIndex={-1}>
+                  Trạng thái tài khoản
+                </h2>
                 <p>
                   Tạm ngừng truy cập hoặc gửi yêu cầu xóa. Mỗi thao tác cần mật khẩu hiện tại, mã
                   email riêng và xác nhận hậu quả.
                 </p>
-                {(!data.closureEligible || blockers.length > 0) && (
+                {(!data.closureEligible ||
+                  !data.emailVerified ||
+                  blockers.length > 0 ||
+                  closureNeedsReload) && (
                   <div className="account-blockers" role="note">
                     <strong>Chưa thể đóng tài khoản</strong>
-                    {blockers.includes("EMAIL_VERIFICATION_REQUIRED") && (
+                    {(!data.emailVerified || blockers.includes("EMAIL_VERIFICATION_REQUIRED")) && (
                       <p>
                         <a href="#verification">Xác minh email đã đăng ký</a> trước khi tiếp tục.
+                      </p>
+                    )}
+                    {closureNeedsReload && (
+                      <p role="status">
+                        Cần tải lại điều kiện tài khoản trước khi gửi yêu cầu mới vì kết quả hoặc
+                        trạng thái đã thay đổi.
                       </p>
                     )}
                     {blockers.includes("COMPANY_OWNERSHIP_EXISTS") && (
@@ -383,14 +406,30 @@ export function AccountPage({ role = "candidate" }: { role?: "candidate" | "recr
                       type="button"
                       disabled={account.isFetching}
                       className="account-button account-button--quiet"
-                      onClick={() =>
-                        void refreshIdentity().catch(() =>
-                          setIdentityError("Chưa tải được trạng thái tài khoản. Hãy thử tải lại."),
-                        )
-                      }
+                      onClick={async () => {
+                        setClosureError("");
+                        const result = await account.refetch();
+                        if (result.error) {
+                          setClosureError("Chưa tải được trạng thái tài khoản. Hãy thử tải lại.");
+                          return;
+                        }
+                        try {
+                          await refreshIdentity();
+                          setClosureNeedsReload(false);
+                        } catch {
+                          setClosureError(
+                            "Chưa đồng bộ được điều kiện tài khoản. Hãy thử tải lại.",
+                          );
+                        }
+                      }}
                     >
                       Tải lại điều kiện tài khoản
                     </button>
+                    {closureError && (
+                      <p role="alert" className="account-error">
+                        {closureError}
+                      </p>
+                    )}
                   </div>
                 )}
                 <div className="account-lifecycle-row">
@@ -403,7 +442,7 @@ export function AccountPage({ role = "candidate" }: { role?: "candidate" | "recr
                   </div>
                   <button
                     className="account-button account-button--quiet"
-                    disabled={!!operation || !data.closureEligible || blockers.length > 0}
+                    disabled={closureDisabled}
                     onClick={() => setClosure("deactivation")}
                   >
                     Tạm ngừng tài khoản
@@ -419,7 +458,7 @@ export function AccountPage({ role = "candidate" }: { role?: "candidate" | "recr
                   </div>
                   <button
                     className="account-button account-button--delete"
-                    disabled={!!operation || !data.closureEligible || blockers.length > 0}
+                    disabled={closureDisabled}
                     onClick={() => setClosure("deletion")}
                   >
                     Yêu cầu xóa tài khoản
@@ -439,10 +478,16 @@ export function AccountPage({ role = "candidate" }: { role?: "candidate" | "recr
             action={closure}
             email={data.email}
             close={() => setClosure(null)}
+            requireReload={() => setClosureNeedsReload(true)}
+            nextRequestAt={closureCooldowns[closure]}
+            rememberCooldown={(nextAt) =>
+              setClosureCooldowns((current) => ({ ...current, [closure]: nextAt }))
+            }
             refresh={async () => {
               const result = await account.refetch();
               if (result.error) throw result.error;
               await refreshIdentity();
+              setClosureNeedsReload(false);
             }}
           />
         )}

@@ -1,6 +1,6 @@
 # GW-95 account-control integration
 
-This guide records the frontend contract for shared account settings, Candidate identity edits, email proof, password changes, account lifecycle requests, public recovery, and the persistent Candidate/recruiter workspace frame. The implementation uses the existing `/api` proxy and `sessionStorage` access/refresh-token session.
+This guide records the frontend contract for shared account settings, Candidate identity edits, email proof, password changes, account lifecycle requests, public recovery, and the persistent Candidate/recruiter workspace frame. The implementation uses the existing `/api` proxy and `localStorage` access/refresh-token session.
 
 ## Routes and role boundaries
 
@@ -51,7 +51,17 @@ The email proof lasts 10 minutes, locks after five incorrect attempts, and has a
 
 Account and Candidate profile edits invalidate the account, Candidate profile, and current-user identity caches. Candidate detailed experience and education continue through the existing illustrative/local-record flow; there is no new server record schema for those items. Keep those records visibly distinguished from the API-backed name, phone, and profile summary.
 
-Passwords and email codes stay in component memory only: do not put them in URLs, persistent storage, analytics, or logs. The auth service keeps access and refresh tokens in `sessionStorage`; account operations clear both tokens and private caches on password/lifecycle success and protected 401. The sidebar collapse preference is a non-sensitive display setting and must remain separate from authentication state.
+Passwords and email codes stay in component memory only: do not put them in URLs, persistent storage, analytics, or logs. The auth service keeps access and refresh tokens in `localStorage`; account operations clear both tokens and private caches on password/lifecycle success and protected 401. The sidebar collapse preference is a non-sensitive display setting and must remain separate from authentication state.
+
+## GW-133 Candidate closure follow-up
+
+Candidate settings reuse the shared lifecycle services and public recovery route. Eligibility also requires verified email and an ACTIVE account, and closure actions stay disabled during an account reload or after a failed reload. Request-code restrictions refresh account and membership context, just as confirmation restrictions do.
+
+Resending or editing the password discards the current code and acknowledgment. The code-entry step appears only after accepted delivery; a failed or ambiguous resend cannot leave an earlier proof active in the form. Each action's resend deadline survives closing and reopening its dialog while settings remain mounted. Confirmation rate limits honor both `Retry-After` and `nextRequestAt`.
+
+An ambiguous confirmation blocks further submissions, including after dismissing the dialog, until an explicit authorized account reload succeeds. Code delivery focuses the code field. Dismissal restores focus to the action or the account-state heading if the action is now disabled. Loading prevents repeated submission and dismissal.
+
+Verification: 188 service/mock tests and 12 desktop account-control browser cases passed, along with TypeScript, targeted lint, and the production build. The existing phone-layout browser case was excluded under the project's desktop-only verification scope. These checks use mock responses and do not verify deployed backend behavior or real email delivery.
 
 ## Rollout gate
 
