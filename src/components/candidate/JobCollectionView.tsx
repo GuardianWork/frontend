@@ -424,8 +424,16 @@ export function JobCollectionView({ kind }: { kind: "saved" | "recent" }) {
                 totalItems={data.totalElements}
                 page={data.pageNumber}
                 pageSize={data.pageSize}
-                itemLabel={en ? copy.count : copy.count}
-                label={en ? "Saved jobs pages" : "Phân trang danh sách việc làm"}
+                itemLabel={copy.count}
+                label={
+                  kind === "saved"
+                    ? en
+                      ? "Saved jobs pages"
+                      : "Phân trang việc đã lưu"
+                    : en
+                      ? "Recently viewed pages"
+                      : "Phân trang việc đã xem"
+                }
                 onPageChange={setPage}
                 standalone
               />

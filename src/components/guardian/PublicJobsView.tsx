@@ -48,6 +48,7 @@ import { companyRoleLabel, selfCompanyMembership } from "@/lib/self-company-appl
 import { getPaginationItems, paginateItems } from "@/lib/pagination";
 import { findApplicationForJob } from "@/services/candidateApplications";
 import { isJobSaved, saveJob, unsaveJob } from "@/services/savedJobs";
+import { recordRecentlyViewed } from "@/services/recentlyViewed";
 import type { AuthUser } from "@/services/auth";
 import {
   EXPERIENCE_BANDS,
@@ -928,6 +929,17 @@ function JobDetail({
       void client.invalidateQueries({ queryKey: ["candidate-saved-jobs-count"] });
     },
   });
+
+  // Opening a real posting is the candidate's only signal that it was viewed.
+  useEffect(() => {
+    if (!signedIn || !realJob) return;
+    void recordRecentlyViewed(job.id)
+      .then(() => {
+        void client.invalidateQueries({ queryKey: ["candidate-recently-viewed-count"] });
+        void client.invalidateQueries({ queryKey: ["candidate-recent-jobs"] });
+      })
+      .catch(() => {});
+  }, [signedIn, realJob, job.id, client]);
 
   return (
     <article
