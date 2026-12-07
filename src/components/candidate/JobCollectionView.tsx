@@ -95,16 +95,20 @@ function CollectedJobCard({
       <li className="job-collection-card" data-unavailable="true">
         <div className="job-collection-card__head">
           <span className="job-collection-card__mark" aria-hidden="true">
-            <BookmarkX size={22} />
+            {kind === "saved" ? <BookmarkX size={22} /> : <History size={22} />}
           </span>
           <div className="job-collection-card__identity">
             <h2 className="job-collection-card__title">
               {en ? "This posting is no longer available" : "Tin tuyển dụng không còn khả dụng"}
             </h2>
             <p className="job-collection-card__company">
-              {en
-                ? "The company closed or removed the posting after you saved it."
-                : "Công ty đã đóng hoặc gỡ tin sau khi bạn lưu."}
+              {kind === "saved"
+                ? en
+                  ? "The company closed or removed the posting after you saved it."
+                  : "Công ty đã đóng hoặc gỡ tin sau khi bạn lưu."
+                : en
+                  ? "The company closed or removed the posting after you viewed it."
+                  : "Công ty đã đóng hoặc gỡ tin sau khi bạn xem."}
             </p>
           </div>
           <div className="job-collection-card__aside">
@@ -116,21 +120,23 @@ function CollectedJobCard({
             </p>
           </div>
         </div>
-        <div className="job-collection-card__actions">
-          <button
-            type="button"
-            className="job-collection-card__action job-collection-card__action--quiet"
-            onClick={() => onRemove(entry.jobId)}
-            disabled={removing}
-          >
-            {removing ? (
-              <Loader2 size={15} className="my-jobs-spinner" aria-hidden="true" />
-            ) : (
-              <BookmarkX size={15} aria-hidden="true" />
-            )}
-            {en ? "Remove from saved" : "Bỏ khỏi danh sách đã lưu"}
-          </button>
-        </div>
+        {kind === "saved" ? (
+          <div className="job-collection-card__actions">
+            <button
+              type="button"
+              className="job-collection-card__action job-collection-card__action--quiet"
+              onClick={() => onRemove(entry.jobId)}
+              disabled={removing}
+            >
+              {removing ? (
+                <Loader2 size={15} className="my-jobs-spinner" aria-hidden="true" />
+              ) : (
+                <BookmarkX size={15} aria-hidden="true" />
+              )}
+              {en ? "Remove from saved" : "Bỏ khỏi danh sách đã lưu"}
+            </button>
+          </div>
+        ) : null}
       </li>
     );
   }
@@ -230,11 +236,12 @@ export function JobCollectionView({ kind }: { kind: "saved" | "recent" }) {
 
   const remove = useMutation({
     mutationFn: (jobId: number) => unsaveJob(jobId),
-    onSuccess: (_data, jobId) => {
+    onSuccess: () => {
       setActionError("");
       void client.invalidateQueries({ queryKey: ["candidate-saved-jobs"] });
       void client.invalidateQueries({ queryKey: ["candidate-saved-jobs-count"] });
-      void client.invalidateQueries({ queryKey: ["candidate-saved-job", String(jobId)] });
+      // The detail flag is keyed by viewer and job, so only the whole prefix matches.
+      void client.invalidateQueries({ queryKey: ["candidate-saved-job"] });
       if (page > 0 && query.data?.content.length === 1) setPage((value) => value - 1);
     },
     onError: (error) => {
