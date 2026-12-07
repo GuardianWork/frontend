@@ -127,14 +127,18 @@ test("company reviews summarise, publish immediately and edit in place", async (
   await expect(page.locator(".company-review-list-head")).toContainText("Đánh giá khác");
   await expect(page.locator(".company-review-list-head")).toContainText("2 đánh giá");
 
+  // Reviewer identity stays hidden: other reviews read as anonymous, the own one as "Bạn".
+  const otherCards = page.locator(".company-review-list .company-review-card");
+  await expect(otherCards.locator(".company-review-card__byline strong")).toHaveText([
+    "Ứng viên ẩn danh",
+    "Ứng viên ẩn danh",
+  ]);
+  await expect(
+    page.locator(".company-review-card[data-own] .company-review-card__byline strong"),
+  ).toHaveText("Bạn");
+
   // Only the seeded hired reviews carry the badge; the badge explains itself on hover.
   await expect(page.locator(".company-review-card__badge")).toHaveCount(2);
-  await expect(
-    page
-      .locator(".company-review-card")
-      .filter({ hasText: "Hà P." })
-      .locator(".company-review-card__badge"),
-  ).toHaveCount(0);
   await page.locator(".company-review-card__badge").first().hover();
   await expect(page.getByRole("tooltip")).toContainText("Ứng viên đã từng được nhận vào làm");
 
