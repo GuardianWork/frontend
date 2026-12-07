@@ -305,6 +305,7 @@ export function CandidateProvider({ children }: { children: ReactNode }) {
             phone: serverProfile.data.phoneNumber || "",
             avatarUrl: serverProfile.data.avatarUrl,
             isPublic: serverProfile.data.isPublic,
+            experience: serverProfile.data.about ?? "",
             skills: serverProfile.data.skills,
           }
         : {}),
