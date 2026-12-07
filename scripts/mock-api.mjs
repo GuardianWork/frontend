@@ -696,6 +696,125 @@ export function createMockApiServer() {
       evidence: (report.evidence ?? []).map(({ content: _content, ...meta }) => meta),
     };
   }
+  /** Staff job-approval queue. Mirrors the revision shape the admin queue parses. */
+  const staffJobRevisionContent = (title) => ({
+    title,
+    description:
+      "Điều hành vận hành hằng ngày, phối hợp với các bộ phận liên quan và báo cáo kết quả theo tuần.",
+    location: "TP. Hồ Chí Minh",
+    employmentType: "FULL_TIME",
+    workArrangement: "ONSITE",
+    deadline: "2027-01-31T17:00:00Z",
+    headcount: 2,
+    compensation: {
+      disclosed: true,
+      minimum: 18000000,
+      maximum: 26000000,
+      currency: "VND",
+      payPeriod: "MONTH",
+    },
+    screeningQuestions: [
+      {
+        key: "experience",
+        type: "SHORT_TEXT",
+        prompt: "Kinh nghiệm liên quan của bạn?",
+        required: true,
+      },
+    ],
+  });
+  const staffJobRevisions = [
+    {
+      id: 91,
+      revisionNumber: 2,
+      state: "PENDING_REVIEW",
+      jobId: 9001,
+      companyId: 201,
+      companyName: "Công ty TNHH Vận tải & Kho lạnh Việt Thành",
+      title: "Chuyên viên điều phối kho lạnh",
+      submittedAt: "2026-12-01T08:00:00Z",
+    },
+    {
+      id: 92,
+      revisionNumber: 1,
+      state: "PENDING_REVIEW",
+      jobId: 9002,
+      companyId: 201,
+      companyName: "Công ty TNHH Vận tải & Kho lạnh Việt Thành",
+      title: "Nhân viên vận hành xe tải lạnh",
+      submittedAt: "2026-12-02T08:00:00Z",
+    },
+    {
+      id: 93,
+      revisionNumber: 3,
+      state: "PENDING_REVIEW",
+      jobId: 9003,
+      companyId: 203,
+      companyName: "Công ty CP Công nghệ Bản Việt",
+      title: "Kỹ sư kiểm thử tự động",
+      submittedAt: "2026-12-03T08:00:00Z",
+    },
+    {
+      id: 94,
+      revisionNumber: 1,
+      state: "PENDING_REVIEW",
+      jobId: 9004,
+      companyId: 203,
+      companyName: "Công ty CP Công nghệ Bản Việt",
+      title: "Thực tập sinh bộ phận chất lượng",
+      submittedAt: "2026-12-04T08:00:00Z",
+    },
+    {
+      id: 90,
+      revisionNumber: 1,
+      state: "APPROVED",
+      jobId: 9005,
+      companyId: 202,
+      companyName: "Meadow Food & Beverage JSC",
+      title: "Nhân viên QC thực phẩm",
+      submittedAt: "2026-11-20T08:00:00Z",
+    },
+    {
+      id: 89,
+      revisionNumber: 1,
+      state: "REJECTED",
+      jobId: 9006,
+      companyId: 202,
+      companyName: "Meadow Food & Beverage JSC",
+      title: "Nhân viên kho",
+      submittedAt: "2026-11-18T08:00:00Z",
+    },
+  ].map((row) => ({
+    ...row,
+    jobVersion: 5,
+    revisionVersion: 7,
+    content: staffJobRevisionContent(row.title),
+    submitterUserId: 2,
+    reviewerUserId: row.state === "PENDING_REVIEW" ? null : 4,
+    decidedAt: row.state === "PENDING_REVIEW" ? null : "2026-11-22T08:00:00Z",
+    rejectionReason: row.state === "REJECTED" ? "Thiếu mô tả công việc cụ thể." : null,
+    withdrawerUserId: null,
+    withdrawnAt: null,
+    companyVerified: true,
+    companySuspended: false,
+    needsReassignment: false,
+    approvalEligible: row.state === "PENDING_REVIEW",
+    validationIssues: [],
+  }));
+  const staffJobPage = (rows, url) => {
+    const page = Math.max(0, Number(url.searchParams.get("page")) || 0);
+    const size = Math.min(20, Math.max(1, Number(url.searchParams.get("size")) || 20));
+    const totalElements = rows.length;
+    const totalPages = Math.max(1, Math.ceil(totalElements / size));
+    return {
+      content: rows.slice(page * size, (page + 1) * size),
+      pageNumber: page,
+      pageSize: size,
+      totalElements,
+      totalPages,
+      first: page === 0,
+      last: page + 1 >= totalPages,
+    };
+  };
   /** Reviews live in memory; the demo candidate already reviewed Bản Việt (203). */
   const companyReviewRows = [
     {
@@ -2172,6 +2291,167 @@ export function createMockApiServer() {
           send(200, "Report updated", reportDetail(report));
           return;
         }
+      }
+    }
+
+    if (path.startsWith("/api/staff/accounts/")) {
+      if (user.role !== "STAFF") {
+        send(403, "40300 FORBIDDEN");
+        return;
+      }
+      const accountMatch = /^\/api\/staff\/accounts\/(users|companies)(?:\/(\d+))?$/.exec(path);
+      if (accountMatch) {
+        const type = accountMatch[1];
+        const accountRows =
+          type === "users"
+            ? users.map((entry) => ({
+                id: entry.id,
+                username: entry.username,
+                firstName: entry.firstName,
+                lastName: entry.lastName,
+                email: entry.email,
+                role: entry.role,
+                emailVerified: entry.emailVerified ?? true,
+                status: "ACTIVE",
+                createdAt: "2026-01-10T00:00:00Z",
+                updatedAt: "2026-11-01T00:00:00Z",
+                activeBan: null,
+                canBan: entry.role !== "STAFF",
+                canUnban: false,
+              }))
+            : publicJobCompanies.map((entry) => ({
+                id: entry.id,
+                name: entry.name,
+                taxCode: `0312${String(entry.id).padStart(6, "0")}`,
+                verificationStatus: "VERIFIED",
+                isBanned: false,
+                createdAt: "2026-01-15T00:00:00Z",
+                updatedAt: "2026-11-01T00:00:00Z",
+                activeBan: null,
+                canBan: true,
+                canUnban: false,
+              }));
+        if (req.method === "GET" && accountMatch[2]) {
+          const row = accountRows.find((entry) => entry.id === Number(accountMatch[2]));
+          if (!row) {
+            send(404, "40400 ACCOUNT_NOT_FOUND");
+            return;
+          }
+          send(200, "Staff account retrieved successfully", row);
+          return;
+        }
+        if (req.method === "GET") {
+          const keyword = (url.searchParams.get("q") || "").trim().toLowerCase();
+          const rows = accountRows.filter(
+            (row) =>
+              !keyword ||
+              [row.username, row.firstName, row.lastName, row.email, row.name, row.taxCode]
+                .filter(Boolean)
+                .some((value) => String(value).toLowerCase().includes(keyword)),
+          );
+          const page = Math.max(0, Number(url.searchParams.get("page")) || 0);
+          const size = Math.min(100, Math.max(1, Number(url.searchParams.get("size")) || 20));
+          const totalElements = rows.length;
+          const totalPages = Math.max(1, Math.ceil(totalElements / size));
+          send(200, "Staff accounts retrieved successfully", {
+            content: rows.slice(page * size, (page + 1) * size),
+            pageNumber: page,
+            pageSize: size,
+            totalElements,
+            totalPages,
+            first: page === 0,
+            last: page + 1 >= totalPages,
+          });
+          return;
+        }
+      }
+    }
+
+    if (
+      path === "/api/staff/job-revisions" ||
+      path.startsWith("/api/staff/job-revisions/") ||
+      path.startsWith("/api/staff/jobs/")
+    ) {
+      if (user.role !== "STAFF") {
+        send(403, "40300 FORBIDDEN");
+        return;
+      }
+      if (req.method === "GET" && path === "/api/staff/job-revisions") {
+        const status = url.searchParams.get("status") || "ALL";
+        if (!["ALL", "PENDING_REVIEW", "APPROVED", "REJECTED", "WITHDRAWN"].includes(status)) {
+          send(400, "40001 INVALID_REVISION_STATUS");
+          return;
+        }
+        const keyword = (url.searchParams.get("q") || "").trim().toLowerCase();
+        const rows = staffJobRevisions
+          .filter((row) => status === "ALL" || row.state === status)
+          .filter(
+            (row) =>
+              !keyword ||
+              row.content.title.toLowerCase().includes(keyword) ||
+              row.companyName.toLowerCase().includes(keyword),
+          )
+          .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt) || b.id - a.id);
+        send(200, "Staff job revisions retrieved successfully", staffJobPage(rows, url));
+        return;
+      }
+      const scanMatch = /^\/api\/staff\/job-revisions\/(\d+)\/scans\/latest$/.exec(path);
+      if (req.method === "GET" && scanMatch) {
+        send(200, "Latest scan retrieved successfully", null);
+        return;
+      }
+      const decisionMatch = /^\/api\/staff\/job-revisions\/(\d+)\/decision$/.exec(path);
+      if (req.method === "PUT" && decisionMatch) {
+        const review = staffJobRevisions.find((row) => row.id === Number(decisionMatch[1]));
+        if (!review) {
+          send(404, "40400 REVISION_NOT_FOUND");
+          return;
+        }
+        if (!["APPROVED", "REJECTED"].includes(body?.outcome)) {
+          send(400, "40001 INVALID_DECISION");
+          return;
+        }
+        if (
+          body.expectedJobVersion !== review.jobVersion ||
+          body.expectedRevisionVersion !== review.revisionVersion
+        ) {
+          send(409, "40022 CONCURRENT_MODIFICATION");
+          return;
+        }
+        review.state = body.outcome;
+        review.approvalEligible = false;
+        review.reviewerUserId = user.id;
+        review.decidedAt = new Date().toISOString();
+        review.rejectionReason = body.outcome === "REJECTED" ? (body.reason ?? null) : null;
+        review.jobVersion += 1;
+        review.revisionVersion += 1;
+        send(200, "Decision recorded", {
+          jobId: review.jobId,
+          revisionId: review.id,
+          outcome: body.outcome,
+          publicationStatus: review.state === "APPROVED" ? "PUBLISHED" : "PAUSED",
+          jobVersion: review.jobVersion,
+          revisionVersion: review.revisionVersion,
+        });
+        return;
+      }
+      const revisionMatch = /^\/api\/staff\/job-revisions\/(\d+)$/.exec(path);
+      if (req.method === "GET" && revisionMatch) {
+        const review = staffJobRevisions.find((row) => row.id === Number(revisionMatch[1]));
+        if (!review) {
+          send(404, "40400 REVISION_NOT_FOUND");
+          return;
+        }
+        send(200, "Staff job revision retrieved successfully", review);
+        return;
+      }
+      const jobHistoryMatch = /^\/api\/staff\/jobs\/(\d+)\/revisions$/.exec(path);
+      if (req.method === "GET" && jobHistoryMatch) {
+        const rows = staffJobRevisions
+          .filter((row) => row.jobId === Number(jobHistoryMatch[1]))
+          .sort((a, b) => b.revisionNumber - a.revisionNumber);
+        send(200, "Job revisions retrieved successfully", staffJobPage(rows, url));
+        return;
       }
     }
 
