@@ -1,4 +1,5 @@
 import { getPublicJobDetail } from "@/services/publicJobs";
+import { ReportJobDialog } from "@/components/candidate/ReportJobDialog";
 import { JobDescription } from "@/components/recruiter/JobDescription";
 import { PublicJobDescription } from "./PublicJobDescription";
 import type { PublicJobAnalysis } from "@/services/publicJobs";
@@ -898,7 +899,7 @@ function JobDetail({
   const checkingApplied = signedIn && appliedQuery.isPending;
   const similar = embedded ? [] : similarJobs(jobs, job);
   const applyHref = `/can/jobs/apply?job=${encodeURIComponent(job.id)}`;
-
+  const reportNextHref = `${jobsPath}?job=${encodeURIComponent(job.id)}`;
   return (
     <article
       className={embedded ? "career-detail career-detail--pane" : "career-container career-detail"}
@@ -1060,6 +1061,12 @@ function JobDetail({
                   : "Nộp hồ sơ chỉ dành cho ứng viên đã đăng nhập."}
               </p>
             )}
+            <ReportJobDialog
+              jobId={job.id}
+              jobTitle={job.title}
+              signedIn={signedIn}
+              nextHref={reportNextHref}
+            />
           </div>
 
           <div className="career-facts">
