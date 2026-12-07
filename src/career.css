@@ -3287,6 +3287,59 @@ body {
   flex-shrink: 0;
   margin-top: 1px;
 }
+.career-apply-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.career-save-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--color-rule-2);
+  border-radius: 999px;
+  color: var(--color-ink-2);
+  background: var(--color-paper);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 160ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+.career-save-button:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent-deep);
+}
+.career-save-button[data-saved] {
+  border-color: color-mix(in srgb, var(--color-accent) 40%, var(--color-rule));
+  color: var(--color-accent-deep);
+}
+.career-save-button:disabled {
+  opacity: 0.65;
+  cursor: progress;
+}
+.career-save-button__spinner {
+  animation: career-save-spin 900ms linear infinite;
+}
+@keyframes career-save-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.career-save-error {
+  color: var(--color-attention);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
 .career-report-link {
   display: flex;
   align-items: center;

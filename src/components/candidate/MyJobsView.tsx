@@ -37,6 +37,7 @@ import {
   type CandidateApplicationDetail,
 } from "@/services/candidateApplications";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { MyJobsTabs } from "./MyJobsTabs";
 import "./my-jobs.css";
 
 const PAGE_SIZE = 10;
@@ -743,16 +744,6 @@ export function MyJobsView({ focusApplicationId }: { focusApplicationId?: string
     placeholderData: keepPreviousData,
   });
 
-  // The collection tab states the whole collection, not the current search scope.
-  const totalResult = useQuery({
-    queryKey: ["candidate-application-total"],
-    queryFn: ({ signal }) => listApplicationPage({ size: 1, signal }),
-    retry: false,
-    staleTime: 30_000,
-    refetchOnWindowFocus: true,
-    placeholderData: keepPreviousData,
-  });
-
   const data = result.data;
   const counts = countsResult.data;
   const statusCode = result.error instanceof ApiError ? result.error.status : 0;
@@ -819,9 +810,6 @@ export function MyJobsView({ focusApplicationId }: { focusApplicationId?: string
     setPage(0);
   };
 
-  const appliedTabLabel = en ? "Applied" : "Đã ứng tuyển";
-  const appliedTabCount = totalResult.data?.totalElements;
-
   return (
     <div className="workspace-page candidate-my-jobs">
       <header className="workspace-heading">
@@ -841,40 +829,7 @@ export function MyJobsView({ focusApplicationId }: { focusApplicationId?: string
         </div>
       </header>
 
-      <nav className="my-jobs-tabs" aria-label={en ? "Job collections" : "Nhóm việc làm"}>
-        <Link
-          to="/can/applied"
-          className="my-jobs-tab"
-          aria-current="page"
-          aria-label={
-            appliedTabCount === undefined
-              ? appliedTabLabel
-              : `${appliedTabLabel} (${appliedTabCount})`
-          }
-        >
-          <span>{appliedTabLabel}</span>
-        </Link>
-        <button
-          type="button"
-          className="my-jobs-tab"
-          disabled
-          aria-disabled="true"
-          aria-label={en ? "Saved (coming soon)" : "Đã lưu (sắp ra mắt)"}
-          title={en ? "Coming soon" : "Sắp ra mắt"}
-        >
-          <span>{en ? "Saved" : "Đã lưu"}</span>
-        </button>
-        <button
-          type="button"
-          className="my-jobs-tab"
-          disabled
-          aria-disabled="true"
-          aria-label={en ? "Recently viewed (coming soon)" : "Đã xem gần đây (sắp ra mắt)"}
-          title={en ? "Coming soon" : "Sắp ra mắt"}
-        >
-          <span>{en ? "Recently viewed" : "Đã xem gần đây"}</span>
-        </button>
-      </nav>
+      <MyJobsTabs active="applied" />
 
       <section aria-labelledby="my-jobs-list-title">
         <h2 id="my-jobs-list-title" className="sr-only">
