@@ -14,6 +14,8 @@
     "dev:mock": "node scripts/dev-mock.mjs",
     "test": "node --experimental-strip-types --test src/services/*.test.mjs scripts/*.test.mjs",
     "test:ui": "playwright test",
+    "demo:login": "node scripts/demo/record.mjs login",
+    "demo:gw142": "node scripts/demo/record.mjs gw142",
     "dev:staff": "vite dev --mode staff",
     "dev:staff:mock": "node scripts/dev-mock.mjs --staff",
     "build:staff": "vite build --mode staff",

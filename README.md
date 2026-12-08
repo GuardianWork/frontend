@@ -260,6 +260,23 @@ UI_BASE_URL=http://localhost:5137 npm run test:ui
 
 Vite dùng cache riêng theo lệnh và chế độ chạy để `dev`, `dev:mock` và `build` không ghi đè các module React của nhau. Nếu tab đã mở trước khi đổi cấu hình, tải lại trang.
 
+## Quay video demo
+
+`scripts/demo/` quay video demo theo kịch bản bằng Playwright rồi nén bằng ffmpeg. Video dùng API mock trên cổng riêng `5199`, không đọc tài khoản hay dữ liệu thật, và không ảnh hưởng server dev đang chạy ở `5137`.
+
+```sh
+npm run demo:login                 # quay flow đăng nhập
+DEMO_PORT=5299 npm run demo:login  # đổi cổng khi 5199 đang bận
+node scripts/demo/record.mjs login --keep-frames  # giữ frame gốc để encode lại
+```
+
+- Khung hình được chụp qua CDP kèm mốc thời gian thật, nên video phát đúng tốc độ thao tác. Không dùng `recordVideo` của Playwright vì nó nén phiên dài về 25 fps và làm video chạy nhanh hơn thực tế.
+- Con trỏ chuột được vẽ bằng overlay trong trang, không phải ghép hậu kỳ; click không có hiệu ứng ripple.
+- Đầu ra trong `demo-output/` (đã gitignore): `demo-login.mp4` (H.264, `+faststart`), `demo-login.av1.webm` khi AV1 nhỏ hơn thật, và ảnh poster. Nếu H.264 đã nhỏ hơn, bản AV1 bị bỏ để tránh file vô ích.
+- Runner báo dung lượng, bitrate và KB/s; không còn ngưỡng 5 MB nên không thoát lỗi khi video lớn. Video GW-142 dài 45 giây ở 1440×1000, 60 fps, CRF 18 hiện vào khoảng 2.5 MB (~55 KB/s).
+
+Thêm flow mới bằng cách tạo `scripts/demo/flows/<ten>.mjs` export `meta` và `run({ page, baseUrl, clickHuman, typeHuman, moveTo, hold, startRecording })`, rồi đăng ký trong `FLOWS` ở `scripts/demo/record.mjs`. Gọi `startRecording()` sau khi trang đầu đã render để bỏ qua khung hình trắng. Chi tiết đầy đủ ở [`scripts/demo/README.md`](scripts/demo/README.md).
+
 ## Staff company verification
 
 Staff dùng `/api/staff/companies/verifications`, lịch sử `/api/staff/companies/{id}/verification-history` và quyết định `PUT /api/staff/companies/{id}/verify`. Cả phê duyệt và từ chối gửi `expectedVersion`; sau xung đột hoặc mất phản hồi, tải lại danh sách và mở lại hồ sơ trước khi quyết định tiếp. Lịch sử rỗng vẫn cho phép xét duyệt hồ sơ cũ. Tải tài liệu nội bộ qua authenticated fetch; URL ngoài không nhận bearer token.
