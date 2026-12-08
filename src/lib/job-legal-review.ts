@@ -28,11 +28,7 @@ const rules = [
 
 /** Local keyword screening only. Matches require human interpretation, including negation. */
 export function reviewJobContent(content: JobContent) {
-  const fields = [
-    content.title,
-    content.description,
-    ...(content.screeningQuestions ?? []).map((question) => question.prompt),
-  ];
+  const fields = [content.title, content.description];
   const excerpts = fields
     .filter((field): field is string => typeof field === "string")
     .flatMap((field) => field.replace(/<[^>]*>/g, " ").split(/\n|(?<=[.!?])\s+/u))

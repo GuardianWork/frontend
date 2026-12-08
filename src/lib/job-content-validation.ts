@@ -87,30 +87,6 @@ export function jobEditorIssues(
         );
       }
     }
-    content.screeningQuestions?.forEach((question, index) => {
-      if (!question.prompt.trim()) {
-        add(
-          `question-${question.key}-prompt`,
-          `Nội dung câu hỏi ${index + 1}`,
-          "Vui lòng nhập nội dung câu hỏi.",
-        );
-      }
-      if (question.type === "SINGLE_CHOICE") {
-        const options = (question.options ?? []).map((option) => option.trim());
-        if (
-          options.length < 2 ||
-          options.length > 10 ||
-          options.some((option) => !option || Array.from(option).length > 200) ||
-          new Set(options).size !== options.length
-        ) {
-          add(
-            `question-${question.key}-options`,
-            `Đáp án câu ${index + 1}`,
-            "Vui lòng nhập từ 2 đến 10 đáp án khác nhau, mỗi đáp án từ 1 đến 200 ký tự.",
-          );
-        }
-      }
-    });
   }
   return issues;
 }

@@ -34,7 +34,6 @@ const fieldLabels: Record<string, string> = {
   responsibility: "Người phụ trách",
   company: "Thông tin công ty",
   job: "Trạng thái tin",
-  screeningQuestions: "Câu hỏi sàng lọc",
 };
 
 export function staffJobIssueLabel(field: string, code: string) {
@@ -46,7 +45,6 @@ export function staffJobIssueLabel(field: string, code: string) {
     RANGE_INVALID: "Khoảng lương chưa hợp lệ. Cần kiểm tra mức tối thiểu và tối đa.",
     WHOLE_NUMBER_REQUIRED: "Mức lương bằng VND phải là số nguyên.",
     NOT_ALLOWED: `${label}: có thông tin không phù hợp với lựa chọn hiện tại.`,
-    AT_LEAST_TWO_OPTIONS: "Câu hỏi sàng lọc cần có ít nhất hai đáp án.",
     COMPANY_NOT_VERIFIED: "Công ty chưa được xác minh.",
     COMPANY_SUSPENDED: "Công ty đang bị đình chỉ.",
     RESPONSIBILITY_REQUIRED: "Tin chưa có người phụ trách hợp lệ. Công ty cần phân công lại.",

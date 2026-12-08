@@ -606,7 +606,6 @@ export function createMockApiServer() {
           currency: "VND",
           payPeriod: "MONTH",
         },
-        screeningQuestions: [],
       },
     },
     {
@@ -630,7 +629,6 @@ export function createMockApiServer() {
           currency: "VND",
           payPeriod: "MONTH",
         },
-        screeningQuestions: [],
       },
     },
     {
@@ -654,7 +652,6 @@ export function createMockApiServer() {
           currency: "VND",
           payPeriod: "MONTH",
         },
-        screeningQuestions: [],
       },
     },
     {
@@ -676,7 +673,6 @@ export function createMockApiServer() {
           currency: "VND",
           payPeriod: "MONTH",
         },
-        screeningQuestions: [],
       },
     },
     {
@@ -700,7 +696,6 @@ export function createMockApiServer() {
           currency: "VND",
           payPeriod: "MONTH",
         },
-        screeningQuestions: [],
       },
     },
     {
@@ -724,7 +719,6 @@ export function createMockApiServer() {
           currency: "VND",
           payPeriod: "MONTH",
         },
-        screeningQuestions: [],
       },
     },
     // Additional mock jobs for other companies
@@ -749,7 +743,6 @@ export function createMockApiServer() {
           currency: "VND",
           payPeriod: "MONTH",
         },
-        screeningQuestions: [],
       },
     },
     {
@@ -772,7 +765,6 @@ export function createMockApiServer() {
           currency: "VND",
           payPeriod: "MONTH",
         },
-        screeningQuestions: [],
       },
     },
     {
@@ -795,7 +787,6 @@ export function createMockApiServer() {
           currency: "VND",
           payPeriod: "MONTH",
         },
-        screeningQuestions: [],
       },
     },
     {
@@ -819,7 +810,6 @@ export function createMockApiServer() {
           currency: "VND",
           payPeriod: "MONTH",
         },
-        screeningQuestions: [],
       },
     },
   ];

@@ -612,8 +612,7 @@ test("remote jobs keep multiline descriptions and optional values can be added t
   await page.getByRole("combobox", { name: "Mức lương", exact: true }).selectOption("true");
   await page.getByLabel("Lương tối thiểu", { exact: true }).fill("15000000");
   await page.getByLabel("Lương tối đa", { exact: true }).fill("25000000");
-  await page.getByRole("button", { name: "Thêm câu hỏi" }).click();
-  await page.getByLabel("Nội dung câu hỏi 1").fill("Bạn có thể bắt đầu khi nào?");
+  await expect(page.getByRole("button", { name: "Thêm câu hỏi" })).toHaveCount(0);
   await page.getByRole("button", { name: "Lưu và xem trước" }).click();
   await expect(page.getByRole("button", { name: "Xác nhận gửi duyệt" })).toBeEnabled();
   await expect(page.locator(".jp-content-view")).toContainText(
@@ -623,7 +622,6 @@ test("remote jobs keep multiline descriptions and optional values can be added t
   await page.getByRole("button", { name: "Tiếp tục chỉnh sửa" }).click();
   await page.getByLabel("Số lượng tuyển", { exact: true }).fill("");
   await page.getByRole("combobox", { name: "Mức lương", exact: true }).selectOption("false");
-  await page.getByRole("button", { name: "Xóa câu hỏi 1", exact: true }).click();
   await page.getByRole("button", { name: "Lưu và xem trước" }).click();
   await expect(page.locator(".jp-content-view")).toContainText("Không công khai mức lương");
   await page.getByRole("button", { name: "Tiếp tục chỉnh sửa" }).click();
@@ -636,7 +634,7 @@ test("remote jobs keep multiline descriptions and optional values can be added t
     .at(-1)!;
   expect(saved.body!.content).not.toHaveProperty("compensation");
   expect(saved.body!.content).not.toHaveProperty("headcount");
-  expect((saved.body!.content as JobContent).screeningQuestions).toEqual([]);
+  expect(saved.body!.content).not.toHaveProperty("screeningQuestions");
 });
 
 test("description formatting survives save, refresh and review without interpreting legacy HTML", async ({
