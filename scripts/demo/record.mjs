@@ -23,6 +23,7 @@ import {
   moveTo,
   startScreencast,
   typeHuman,
+  waitForHttp,
 } from "./lib/browser.mjs";
 import { mixNarration, muxNarration, placeNarration, writeVtt } from "./lib/audio.mjs";
 import { encodeDemo, formatBitrate, formatBytes, probe } from "./lib/encode.mjs";
@@ -34,8 +35,8 @@ const FRAMES_DIR = path.join(OUT_DIR, "frames");
 const VOICE_DIR = path.join(OUT_DIR, ".tts-cache");
 const NARRATION_DIR = path.join(ROOT, "scripts/demo/narration");
 const VIEWPORT = {
-  width: Number(process.env.DEMO_WIDTH ?? 1440),
-  height: Number(process.env.DEMO_HEIGHT ?? 1000),
+  width: Number(process.env.DEMO_WIDTH ?? 1920),
+  height: Number(process.env.DEMO_HEIGHT ?? 1080),
 };
 const DEMO_PORT = Number(process.env.DEMO_PORT ?? 5199);
 const BASE_URL = process.env.DEMO_BASE_URL ?? `http://127.0.0.1:${DEMO_PORT}`;
@@ -73,8 +74,24 @@ async function main() {
   const frameDir = path.join(FRAMES_DIR, `${flow.meta.name}-${stamp}`);
   await mkdir(frameDir, { recursive: true });
 
-  const server = await ensureMockServer({ baseUrl: BASE_URL, cwd: ROOT, port: DEMO_PORT });
-  const { browser, context } = await launchRecorder(VIEWPORT);
+  // DEMO_NO_SERVER lets you keep `dev:mock` running yourself and record
+  // against it; the recorder only checks that the app answers.
+  let server;
+  if (process.env.DEMO_NO_SERVER === "1") {
+    if (!(await waitForHttp(BASE_URL, { timeoutMs: 3_000 }))) {
+      throw new Error(
+        `DEMO_NO_SERVER=1 nhưng không thấy app ở ${BASE_URL}. ` +
+          `Chạy "PUBLIC_FRONTEND_PORT=${DEMO_PORT} npm run dev:mock" trước.`,
+      );
+    }
+    server = { started: false, stop: async () => {} };
+  } else {
+    server = await ensureMockServer({ baseUrl: BASE_URL, cwd: ROOT, port: DEMO_PORT });
+  }
+  const { browser, context } = await launchRecorder({
+    ...VIEWPORT,
+    headless: process.env.DEMO_HEADED !== "1",
+  });
   const page = await context.newPage();
   let recorder = null;
   let wallStart = 0;
@@ -149,7 +166,7 @@ async function main() {
   const tailSeconds = Math.max(TAIL_SECONDS, speechEnd - frameSpan + 0.15);
 
   const sizeTag =
-    VIEWPORT.width === 1440 && VIEWPORT.height === 1000
+    VIEWPORT.width === 1920 && VIEWPORT.height === 1080
       ? ""
       : `-${VIEWPORT.width}x${VIEWPORT.height}`;
   const baseName = `demo-${flow.meta.name}${sizeTag}`;

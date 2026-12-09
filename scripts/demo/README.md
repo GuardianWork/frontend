@@ -23,11 +23,11 @@ Thuyết minh dùng [`edge-tts`](https://github.com/rany2/edge-tts) qua `uv run 
 Từ thư mục gốc repo:
 
 ```sh
-npm run demo:login                                  # quay flow đăng nhập
+npm run demo:login                                  # quay flow đăng nhập (1920×1080)
 node scripts/demo/record.mjs login --all           # thêm bản không tiếng, AV1, poster
 node scripts/demo/record.mjs login --keep-frames    # giữ frame JPEG để encode lại
 DEMO_PORT=5299 npm run demo:login                   # đổi cổng khi 5199 bận
-DEMO_WIDTH=1920 DEMO_HEIGHT=1080 npm run demo:login  # bản 16:9 cho YouTube
+DEMO_WIDTH=1440 DEMO_HEIGHT=810 npm run demo:login  # bản 16:9 chữ to hơn
 ```
 
 Tham số đầu tiên là tên flow. Cờ:
@@ -38,19 +38,44 @@ Tham số đầu tiên là tên flow. Cờ:
 
 Runner tự dựng mock API + Vite trên cổng `5199` và tự tắt khi xong. Tài khoản mẫu: `candidate_demo` / `Guardian123!`.
 
+## Chạy thủ công
+
+Dùng khi muốn tự giữ server, xem trình duyệt thao tác, hoặc chạy lại riêng từng bước.
+
+```sh
+# 1. Cài đặt một lần
+npx playwright install chromium
+ffmpeg -version && ffprobe -version
+uv --version                      # chỉ cần khi có thuyết minh
+
+# 2. Terminal 1 — mock API + Vite, dữ liệu chỉ nằm trong RAM
+PUBLIC_FRONTEND_PORT=5199 npm run dev:mock
+
+# 3. Terminal 2 — quay, không tự dựng server nữa
+DEMO_NO_SERVER=1 node scripts/demo/record.mjs login
+
+# Xem cửa sổ Chromium thao tác trực tiếp trong lúc quay
+DEMO_NO_SERVER=1 DEMO_HEADED=1 node scripts/demo/record.mjs login
+```
+
+- `DEMO_NO_SERVER=1` bắt buộc app đã chạy sẵn ở `DEMO_BASE_URL` (mặc định `http://127.0.0.1:5199`); không thấy thì runner báo lỗi ngay thay vì chờ timeout.
+- `DEMO_HEADED=1` mở cửa sổ Chromium thật. Video vẫn được quay và encode y như chế độ headless.
+- Khởi động lại `dev:mock` để đặt lại dữ liệu mẫu. Không trỏ `DEMO_BASE_URL` vào backend thật.
+- Muốn đổi cổng thủ công: `PUBLIC_FRONTEND_PORT=5299 npm run dev:mock` rồi `DEMO_NO_SERVER=1 DEMO_BASE_URL=http://127.0.0.1:5299 node scripts/demo/record.mjs login`.
+
 ## Đọc kết quả
 
 Mặc định, flow có thuyết minh chỉ để lại một file video:
 
 ```
-▶ Đăng nhập GuardianWork · 12.3s · 140 frame · 1440×1000
+▶ Đăng nhập GuardianWork · 12.3s · 139 frame · 1920×1080
   Thời gian thực: 12.2s · lệch 0.3%
 ──────────────────────────────────────────────────────────────────────────
-mp4 + voice    510.9 KB    0.34 Mbps   41.7 KB/s
+mp4 + voice    534.1 KB    0.36 Mbps   43.6 KB/s
 ──────────────────────────────────────────────────────────────────────────
-Nguồn: 140 ảnh JPEG, 22.5 MB (164.5 KB/frame).
+Nguồn: 139 ảnh JPEG, 23.4 MB (172.5 KB/frame).
 Thuyết minh: 2 câu, 8.2s nói.
-Tổng: 510.9 KB · 0.2 phút · ~2.2 MB/phút.
+Tổng: 534.1 KB · 0.2 phút · ~2.3 MB/phút.
 ```
 
 Chạy `--all` thì bảng có thêm `mp4 h264` (không tiếng) và `webm av1`, và thư mục đầu ra có thêm poster.
@@ -77,8 +102,8 @@ Chạy `--all` thì bảng có thêm `mp4 h264` (không tiếng) và `webm av1`,
 npm run demo:login
   └─ record.mjs
        1. synthesizeNarration  edge-tts cho narration/<flow>.json, có cache
-       2. ensureMockServer     dựng mock + Vite ở DEMO_PORT
-       3. launchRecorder       Chromium 1440×1000, DPR 1, locale vi-VN
+       2. ensureMockServer     dựng mock + Vite ở DEMO_PORT (bỏ qua khi DEMO_NO_SERVER=1)
+       3. launchRecorder       Chromium 1920×1080, DPR 1, locale vi-VN
        4. installCursor        chèn overlay con trỏ vào mọi trang
        5. flows/login.mjs      kịch bản thao tác, phát cue + holdFor
        6. startScreencast      bắt JPEG mỗi lần UI repaint + timestamp thật
@@ -88,7 +113,7 @@ npm run demo:login
       10. report               dung lượng, bitrate, drift, MB/phút
 ```
 
-Frame chỉ được ghi khi UI thay đổi, nên phần lớn thời lượng là ảnh tĩnh gần như miễn phí bitrate. Đó là lý do video 10 giây ở 1440×1000, 60 fps chỉ khoảng 450 KB.
+Frame chỉ được ghi khi UI thay đổi, nên phần lớn thời lượng là ảnh tĩnh gần như miễn phí bitrate. Đó là lý do video 12 giây ở 1920×1080, 60 fps chỉ khoảng 500 KB.
 
 Frame được giãn thành chuỗi ảnh đều 60 fps (symlink) trước khi encode. Không dùng concat demuxer: nó làm tròn thời lượng từng ảnh và cộng dồn thành video chậm khoảng 10%.
 
@@ -205,17 +230,15 @@ edge-tts dùng mạng của Microsoft và có thể ngắt kết nối; `tts_syn
 
 ```js
 const VIEWPORT = {
-  width: Number(process.env.DEMO_WIDTH ?? 1440),
-  height: Number(process.env.DEMO_HEIGHT ?? 1000),
+  width: Number(process.env.DEMO_WIDTH ?? 1920),
+  height: Number(process.env.DEMO_HEIGHT ?? 1080),
 }; // khung quay, cũng là kích thước xuất
 const TAIL_SECONDS = 0.9; // giữ khung cuối
 
-// trong lời gọi encodeDemo
-width: 1440,
-height: 1000, // kích thước xuất
-
 // trong startScreencast
-{ quality: 100 } // chất lượng frame JPEG nguồn
+{
+  quality: 100;
+} // chất lượng frame JPEG nguồn
 ```
 
 `lib/encode.mjs`:
@@ -227,27 +250,29 @@ height: 1000, // kích thước xuất
 ("-crf", "46", "-preset", "6");
 ```
 
-`Page.startScreencast` giới hạn frame nguồn theo viewport, nên 2× DPR không làm frame to hơn. Bản GW-142 45 giây ở 1440×1000, 60 fps, CRF 18 nặng khoảng 2.5 MB.
+`Page.startScreencast` giới hạn frame nguồn theo viewport, nên 2× DPR không làm frame to hơn. Mặc định 1920×1080 ở 60 fps, CRF 18 cho khoảng 2.3 MB/phút vì phần lớn frame là ảnh tĩnh.
 
 Không có giới hạn dung lượng cứng. Nếu sau này cần chặn trong CI, thêm lại một hằng số ngân sách và `process.exitCode = 1` khi vượt. Lưu ý 100 MB là giới hạn cứng của GitHub cho một file, và quá lớn để nhúng autoplay trên web.
 
 ## Biến môi trường
 
-| Biến            | Mặc định                  | Ý nghĩa                       |
-| --------------- | ------------------------- | ----------------------------- |
-| `DEMO_PORT`     | `5199`                    | cổng mock + Vite của bản quay |
-| `DEMO_BASE_URL` | `http://127.0.0.1:<port>` | đổi khi muốn quay server khác |
-| `DEMO_WIDTH`    | `1440`                    | bề rộng khung quay + đầu ra   |
-| `DEMO_HEIGHT`   | `1000`                    | chiều cao khung quay + đầu ra |
+| Biến             | Mặc định                  | Ý nghĩa                       |
+| ---------------- | ------------------------- | ----------------------------- |
+| `DEMO_PORT`      | `5199`                    | cổng mock + Vite của bản quay |
+| `DEMO_BASE_URL`  | `http://127.0.0.1:<port>` | đổi khi muốn quay server khác |
+| `DEMO_WIDTH`     | `1920`                    | bề rộng khung quay + đầu ra   |
+| `DEMO_HEIGHT`    | `1080`                    | chiều cao khung quay + đầu ra |
+| `DEMO_NO_SERVER` | (tắt)                     | `1` = dùng app đang chạy sẵn  |
+| `DEMO_HEADED`    | (tắt)                     | `1` = hiện cửa sổ Chromium    |
 
-Đổi khung quay thì tên file có thêm kích thước, để bản 1440 không bị ghi đè:
+Mặc định là 1920×1080 (16:9). Đổi khung quay thì tên file có thêm kích thước, để bản mặc định không bị ghi đè:
 
 ```sh
-DEMO_WIDTH=1920 DEMO_HEIGHT=1080 npm run demo:login
-# → demo-output/demo-login-1920x1080.mp4
+DEMO_WIDTH=1440 DEMO_HEIGHT=1000 npm run demo:login
+# → demo-output/demo-login-1440x1000-voice.mp4
 ```
 
-1920×1080 chỉ nặng hơn ~6% so với 1440×1000 (484 KB so với 467 KB cho cùng 12 s), vì phần thêm vào chủ yếu là nền trắng. Chọn 1440×1000 khi nhúng README/landing, 1920×1080 khi đưa lên YouTube hoặc phát to.
+Mặc định 1920×1080 vì video dùng để thuyết trình: đúng 16:9 của máy chiếu/slide 1080p, chi tiết đầy đủ khi phát to. So với 1440×1000 bản này chỉ nặng hơn ~6% (484 KB so với 467 KB cho cùng 12 s) vì phần thêm vào chủ yếu là nền trắng. Nếu chỉ nhúng README/landing và muốn chữ trong khung to hơn, quay `DEMO_WIDTH=1440 DEMO_HEIGHT=810`.
 
 ## Sự cố
 

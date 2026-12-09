@@ -156,8 +156,8 @@ export async function ensureMockServer({ baseUrl, cwd, port }) {
   };
 }
 
-export async function launchRecorder({ width, height }) {
-  const browser = await chromium.launch({ args: ["--force-color-profile=srgb"] });
+export async function launchRecorder({ width, height, headless = true }) {
+  const browser = await chromium.launch({ headless, args: ["--force-color-profile=srgb"] });
   const context = await browser.newContext({
     viewport: { width, height },
     deviceScaleFactor: 1,

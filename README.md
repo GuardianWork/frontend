@@ -265,9 +265,9 @@ Vite dùng cache riêng theo lệnh và chế độ chạy để `dev`, `dev:moc
 `scripts/demo/` quay video demo theo kịch bản bằng Playwright rồi nén bằng ffmpeg. Video dùng API mock trên cổng riêng `5199`, không đọc tài khoản hay dữ liệu thật, và không ảnh hưởng server dev đang chạy ở `5137`.
 
 ```sh
-npm run demo:login                 # quay flow đăng nhập
+npm run demo:login                 # quay flow đăng nhập (mặc định 1920x1080)
 DEMO_PORT=5299 npm run demo:login  # đổi cổng khi 5199 đang bận
-DEMO_WIDTH=1920 DEMO_HEIGHT=1080 npm run demo:login  # bản 16:9 1080p
+DEMO_WIDTH=1440 DEMO_HEIGHT=810 npm run demo:login  # bản 16:9 chữ to hơn cho màn nhỏ
 node scripts/demo/record.mjs login --keep-frames  # giữ frame gốc để encode lại
 ```
 
@@ -275,9 +275,17 @@ node scripts/demo/record.mjs login --keep-frames  # giữ frame gốc để enco
 - Con trỏ chuột được vẽ bằng overlay trong trang, không phải ghép hậu kỳ; click không có hiệu ứng ripple.
 - Có thể thêm thuyết minh tiếng Việt bằng `scripts/demo/narration/<flow>.json`. Runner tự tổng hợp giọng đọc bằng edge-tts (qua `uv`, cần mạng lần đầu), kéo dài cảnh cho khớp câu nói, rồi xuất `demo-<flow>-voice.mp4` kèm phụ đề `demo-<flow>.vtt`. Không có file narration thì video vẫn không tiếng như trước.
 - Flow có narration chỉ xuất duy nhất `demo-<flow>-voice.mp4` + `demo-<flow>.vtt`. Thêm `--all` nếu cần cả bản không tiếng (`demo-<flow>.mp4`, `+faststart`), AV1 (`demo-<flow>.av1.webm`, chỉ khi nhỏ hơn thật) và poster. Tất cả nằm trong `demo-output/` (đã gitignore).
-- Runner báo dung lượng, bitrate và KB/s; không còn ngưỡng 5 MB nên không thoát lỗi khi video lớn. Video GW-142 dài 45 giây ở 1440×1000, 60 fps, CRF 18 hiện vào khoảng 2.5 MB (~55 KB/s).
+- Runner báo dung lượng, bitrate và KB/s; không còn ngưỡng 5 MB nên không thoát lỗi khi video lớn. Mặc định quay 1920×1080 (16:9) cho thuyết trình, 60 fps, CRF 18, khoảng 2.3 MB/phút.
 
 Thêm flow mới bằng cách tạo `scripts/demo/flows/<ten>.mjs` export `meta` và `run({ page, baseUrl, clickHuman, typeHuman, moveTo, hold, holdFor, cue, startRecording })`, rồi đăng ký trong `FLOWS` ở `scripts/demo/record.mjs`. Gọi `startRecording()` sau khi trang đầu đã render để bỏ qua khung hình trắng. Chi tiết đầy đủ ở [`scripts/demo/README.md`](scripts/demo/README.md).
+
+Chạy thủ công (giữ server riêng, xem trình duyệt thao tác):
+
+```sh
+PUBLIC_FRONTEND_PORT=5199 npm run dev:mock                     # terminal 1
+DEMO_NO_SERVER=1 node scripts/demo/record.mjs login            # terminal 2
+DEMO_NO_SERVER=1 DEMO_HEADED=1 node scripts/demo/record.mjs login  # xem trực tiếp
+```
 
 ## Staff company verification
 
