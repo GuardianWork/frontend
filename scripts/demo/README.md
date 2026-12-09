@@ -24,46 +24,52 @@ Từ thư mục gốc repo:
 
 ```sh
 npm run demo:login                                  # quay flow đăng nhập
+node scripts/demo/record.mjs login --all           # thêm bản không tiếng, AV1, poster
 node scripts/demo/record.mjs login --keep-frames    # giữ frame JPEG để encode lại
 DEMO_PORT=5299 npm run demo:login                   # đổi cổng khi 5199 bận
 DEMO_WIDTH=1920 DEMO_HEIGHT=1080 npm run demo:login  # bản 16:9 cho YouTube
 ```
 
-Tham số đầu tiên là tên flow. Cờ duy nhất hiện có là `--keep-frames`.
+Tham số đầu tiên là tên flow. Cờ:
+
+- `--keep-frames` — giữ frame JPEG nguồn để encode lại hoặc debug timing.
+- `--all` — xuất đủ bản không tiếng, AV1 và poster. Mặc định flow có thuyết minh chỉ xuất `-voice.mp4` (kèm `.vtt`).
+- `DEMO_WIDTH` / `DEMO_HEIGHT` — đổi khung quay; tên file có thêm kích thước.
 
 Runner tự dựng mock API + Vite trên cổng `5199` và tự tắt khi xong. Tài khoản mẫu: `candidate_demo` / `Guardian123!`.
 
 ## Đọc kết quả
 
+Mặc định, flow có thuyết minh chỉ để lại một file video:
+
 ```
-▶ Đăng nhập GuardianWork · 12.3s · 142 frame · 1440×1000
+▶ Đăng nhập GuardianWork · 12.3s · 140 frame · 1440×1000
   Thời gian thực: 12.2s · lệch 0.3%
 ──────────────────────────────────────────────────────────────────────────
-mp4 h264       466.7 KB    0.31 Mbps   38.1 KB/s
-webm av1       273.4 KB    0.18 Mbps   22.3 KB/s
-mp4 + voice    516.8 KB    0.35 Mbps   42.2 KB/s
+mp4 + voice    510.9 KB    0.34 Mbps   41.7 KB/s
 ──────────────────────────────────────────────────────────────────────────
-Nguồn: 142 ảnh JPEG, 23.0 MB (166.0 KB/frame).
-Thuyết minh: 2 câu, 8.2s nói · demo-login.vtt
-Tổng: 466.7 KB · 0.2 phút · ~2.2 MB/phút.
+Nguồn: 140 ảnh JPEG, 22.5 MB (164.5 KB/frame).
+Thuyết minh: 2 câu, 8.2s nói.
+Tổng: 510.9 KB · 0.2 phút · ~2.2 MB/phút.
 ```
+
+Chạy `--all` thì bảng có thêm `mp4 h264` (không tiếng) và `webm av1`, và thư mục đầu ra có thêm poster.
 
 - `lệch` là sai khác giữa độ dài video và thời gian chạy thật. Trên 5% là capture bị nghẽn.
 - Không có giới hạn dung lượng cứng; runner chỉ báo tổng và mức tiêu thụ mỗi phút.
-- `mp4 + voice` và dòng `Thuyết minh` chỉ hiện khi flow có file narration.
 
 Đầu ra nằm trong `demo-output/` ở gốc repo (đã gitignore):
 
-| File                         | Nội dung                                     |
-| ---------------------------- | -------------------------------------------- |
-| `demo-<flow>.mp4`            | bản giao web, H.264 + `faststart`            |
-| `demo-<flow>-voice.mp4`      | như trên, thêm track thuyết minh             |
-| `demo-<flow>.vtt`            | phụ đề WebVTT theo đúng mốc câu nói          |
-| `demo-<flow>.av1.webm`       | chỉ xuất hiện khi AV1 thực sự nhỏ hơn H.264  |
-| `demo-<flow>-poster.jpg`     | ảnh bìa 768 px                               |
-| `.tts-cache/`                | mp3 từng câu, dùng lại giữa các lần quay     |
-| `frames/<flow>-<timestamp>/` | frame JPEG gốc, chỉ khi dùng `--keep-frames` |
-| `frames/.../timeline.json`   | mốc cue + timestamp frame, chỉ khi giữ frame |
+| File                         | Khi nào có                                   | Nội dung                             |
+| ---------------------------- | -------------------------------------------- | ------------------------------------ |
+| `demo-<flow>-voice.mp4`      | flow có narration (mặc định)                 | H.264 + track thuyết minh            |
+| `demo-<flow>.vtt`            | flow có narration                            | phụ đề WebVTT theo mốc câu nói       |
+| `demo-<flow>.mp4`            | chỉ với `--all` hoặc flow không có narration | bản giao web, H.264 + `faststart`    |
+| `demo-<flow>.av1.webm`       | chỉ với `--all`, khi AV1 nhỏ hơn             | nén AV1                              |
+| `demo-<flow>-poster.jpg`     | chỉ với `--all`                              | ảnh bìa 768 px                       |
+| `.tts-cache/`                | flow có narration                            | mp3 từng câu, dùng lại giữa lần quay |
+| `frames/<flow>-<timestamp>/` | chỉ khi dùng `--keep-frames`                 | frame JPEG gốc                       |
+| `frames/.../timeline.json`   | chỉ khi giữ frame                            | mốc cue + timestamp frame            |
 
 ## Luồng chạy
 
@@ -184,6 +190,7 @@ Tạo `narration/<flow>.json` để bật thuyết minh cho flow đó. Không c�
 ```
 
 - `id` phải trùng với `cue("...")` trong flow; câu không có cue tương ứng sẽ bị bỏ qua (không báo lỗi).
+- Khi flow có narration, đầu ra mặc định chỉ còn `demo-<flow>-voice.mp4` và `.vtt`. Bản không tiếng được encode tạm rồi xoá sau khi ghép; dùng `--all` nếu vẫn cần nó, AV1 và poster.
 - Giọng mặc định `vi-VN-HoaiMyNeural`. Đổi trong `record.mjs` qua `synthesizeNarration(..., { voice })`, hoặc `rate` cho tốc độ.
 - Audio được cache theo hash `voice + rate + text` trong `demo-output/.tts-cache/`. Sửa câu chữ là sinh mp3 mới; xoá thư mục để tổng hợp lại từ đầu.
 - `holdFor(id, ms)` giữ cảnh cho tới khi câu đọc xong cộng 0.35s lặng, nên cảnh tự dài ra theo lời nói. Không cần chỉnh tay `hold`.

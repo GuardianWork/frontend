@@ -91,6 +91,8 @@ export async function encodeDemo({
   height = 800,
   fps = 60,
   tailSeconds = 0.9,
+  av1 = true,
+  poster = true,
 }) {
   await mkdir(outDir, { recursive: true });
   for (const file of [`${name}.mp4`, `${name}.av1.webm`, `${name}-poster.jpg`]) {
@@ -102,7 +104,7 @@ export async function encodeDemo({
   const sequence = await buildSequence(frames, sequenceDir, fps, tailSeconds);
 
   const mp4 = path.join(outDir, `${name}.mp4`);
-  const av1 = path.join(outDir, `${name}.av1.webm`);
+  const av1Path = path.join(outDir, `${name}.av1.webm`);
   const scale = `scale=${width}:${height}:flags=lanczos`;
   const input = ["-framerate", String(fps), "-i", sequence.pattern];
 
@@ -129,45 +131,51 @@ export async function encodeDemo({
     mp4,
   ]);
 
-  await run("ffmpeg", [
-    "-y",
-    ...input,
-    "-an",
-    "-vf",
-    scale,
-    "-c:v",
-    "libsvtav1",
-    "-crf",
-    "46",
-    "-preset",
-    "6",
-    "-pix_fmt",
-    "yuv420p",
-    av1,
-  ]);
+  let av1Out = null;
+  if (av1) {
+    await run("ffmpeg", [
+      "-y",
+      ...input,
+      "-an",
+      "-vf",
+      scale,
+      "-c:v",
+      "libsvtav1",
+      "-crf",
+      "46",
+      "-preset",
+      "6",
+      "-pix_fmt",
+      "yuv420p",
+      av1Path,
+    ]);
 
-  const poster = path.join(outDir, `${name}-poster.jpg`);
-  await run("ffmpeg", [
-    "-y",
-    "-ss",
-    "0.5",
-    "-i",
-    mp4,
-    "-vf",
-    "scale=768:-2",
-    "-frames:v",
-    "1",
-    "-q:v",
-    "6",
-    poster,
-  ]);
+    const av1Bytes = await fileSize(av1Path);
+    const mp4Bytes = await fileSize(mp4);
+    if (av1Bytes < mp4Bytes * 0.95) {
+      av1Out = av1Path;
+    } else {
+      await rm(av1Path, { force: true });
+    }
+  }
 
-  const mp4Bytes = await fileSize(mp4);
-  const av1Bytes = await fileSize(av1);
-  let av1Out = av1;
-  if (av1Bytes >= mp4Bytes * 0.95) {
-    await rm(av1, { force: true });
-    av1Out = null;
+  let posterOut = null;
+  if (poster) {
+    posterOut = path.join(outDir, `${name}-poster.jpg`);
+    await run("ffmpeg", [
+      "-y",
+      "-ss",
+      "0.5",
+      "-i",
+      mp4,
+      "-vf",
+      "scale=768:-2",
+      "-frames:v",
+      "1",
+      "-q:v",
+      "6",
+      posterOut,
+    ]);
   }
 
   const sourceBytes = (await Promise.all(frames.map((frame) => fileSize(frame.file)))).reduce(
@@ -177,5 +185,5 @@ export async function encodeDemo({
   const source = { frames: frames.length, bytes: sourceBytes };
   await rm(sequenceDir, { recursive: true, force: true }).catch(() => {});
 
-  return { source, mp4, av1: av1Out, poster, duration: sequence.duration };
+  return { source, mp4, av1: av1Out, poster: posterOut, duration: sequence.duration };
 }

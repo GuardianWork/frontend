@@ -7,8 +7,9 @@
  *
  * Frames are captured through CDP with real timestamps, then encoded for the
  * web. Optional narration in narration/<flow>.json is synthesised first, so
- * scene holds can be sized to the spoken line. The mock API is used, so no
- * real account or data is touched.
+ * scene holds can be sized to the spoken line. With narration the delivery
+ * file is demo-<flow>-voice.mp4; pass --all for the silent/AV1/poster variants.
+ * The mock API is used, so no real account or data is touched.
  */
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -50,11 +51,12 @@ function parseArgs(argv) {
   return {
     flowName: argv.find((arg) => !arg.startsWith("-")) ?? "login",
     keepFrames: argv.includes("--keep-frames"),
+    all: argv.includes("--all"),
   };
 }
 
 async function main() {
-  const { flowName, keepFrames } = parseArgs(process.argv.slice(2));
+  const { flowName, keepFrames, all } = parseArgs(process.argv.slice(2));
   const loader = FLOWS[flowName];
   if (!loader) {
     throw new Error(`Unknown demo flow "${flowName}". Available: ${Object.keys(FLOWS).join(", ")}`);
@@ -150,7 +152,12 @@ async function main() {
     VIEWPORT.width === 1440 && VIEWPORT.height === 1000
       ? ""
       : `-${VIEWPORT.width}x${VIEWPORT.height}`;
-  const name = `demo-${flow.meta.name}${sizeTag}`;
+  const baseName = `demo-${flow.meta.name}${sizeTag}`;
+  // With narration, the only delivery file is the voice mp4 unless --all asks
+  // for the silent, AV1 and poster variants too. The silent video is still
+  // encoded, but as a hidden intermediate that is deleted after muxing.
+  const voiceOnly = Boolean(narration) && !all;
+  const name = voiceOnly ? `.${baseName}-silent` : baseName;
   const result = await encodeDemo({
     frames,
     outDir: OUT_DIR,
@@ -158,6 +165,8 @@ async function main() {
     width: VIEWPORT.width,
     height: VIEWPORT.height,
     tailSeconds,
+    av1: !voiceOnly,
+    poster: !voiceOnly,
   });
 
   const mp4 = await probe(result.mp4);
@@ -169,9 +178,6 @@ async function main() {
   const drift = Math.abs(duration - wallSeconds) / wallSeconds;
   console.log(`  Thời gian thực: ${wallSeconds.toFixed(1)}s · lệch ${(drift * 100).toFixed(1)}%`);
   console.log("─".repeat(74));
-
-  const rows = [["mp4 h264", result.mp4]];
-  if (result.av1) rows.push(["webm av1", result.av1]);
 
   let voiceFile = null;
   let vttFile = null;
@@ -192,9 +198,9 @@ async function main() {
     const { placed, warnings } = placeNarration(segments);
     for (const warning of warnings) console.warn(`  ! ${warning}`);
 
-    const audioFile = path.join(OUT_DIR, `.${name}-narration.m4a`);
-    vttFile = path.join(OUT_DIR, `${name}.vtt`);
-    voiceFile = path.join(OUT_DIR, `${name}-voice.mp4`);
+    const audioFile = path.join(OUT_DIR, `.${baseName}-narration.m4a`);
+    vttFile = path.join(OUT_DIR, `${baseName}.vtt`);
+    voiceFile = path.join(OUT_DIR, `${baseName}-voice.mp4`);
 
     await mixNarration({ placed, duration, out: audioFile });
     await writeVtt(placed, vttFile);
@@ -207,7 +213,19 @@ async function main() {
         `  ! Thuyết minh vượt cuối video ${(last.start + last.duration - duration).toFixed(1)}s`,
       );
     }
-    rows.push(["mp4 + voice", voiceFile]);
+  }
+
+  if (voiceOnly) {
+    // Drop the intermediate and any variants left by an earlier --all run.
+    for (const file of [`${baseName}.mp4`, `${baseName}.av1.webm`, `${baseName}-poster.jpg`]) {
+      await rm(path.join(OUT_DIR, file), { force: true });
+    }
+  }
+
+  const rows = voiceOnly ? [["mp4 + voice", voiceFile]] : [["mp4 h264", result.mp4]];
+  if (!voiceOnly) {
+    if (result.av1) rows.push(["webm av1", result.av1]);
+    if (voiceFile) rows.push(["mp4 + voice", voiceFile]);
   }
 
   for (const [label, file] of rows) {
@@ -228,25 +246,26 @@ async function main() {
   );
   if (narration) {
     const spoken = [...narration.values()].reduce((sum, line) => sum + line.duration, 0);
-    console.log(
-      `Thuyết minh: ${narration.size} câu, ${spoken.toFixed(1)}s nói · ${path.basename(vttFile)}`,
-    );
+    console.log(`Thuyết minh: ${narration.size} câu, ${spoken.toFixed(1)}s nói.`);
   }
+  const delivered = voiceOnly ? await probe(voiceFile) : mp4;
   console.log(
-    `Tổng: ${formatBytes(mp4.bytes)} · ${(duration / 60).toFixed(1)} phút · ` +
-      `~${formatBytes((mp4.bytes / duration) * 60)}/phút.`,
+    `Tổng: ${formatBytes(delivered.bytes)} · ${(duration / 60).toFixed(1)} phút · ` +
+      `~${formatBytes((delivered.bytes / duration) * 60)}/phút.`,
   );
 
   console.log(`\nĐầu ra: ${path.relative(ROOT, OUT_DIR)}/`);
-  console.log(`  ${name}.mp4        (H.264, không tiếng, autoplay)`);
-  if (voiceFile) console.log(`  ${name}-voice.mp4  (H.264 + thuyết minh)`);
-  if (vttFile) console.log(`  ${name}.vtt        (phụ đề)`);
-  if (result.av1) {
-    console.log(`  ${name}.av1.webm   (AV1, nhẹ hơn mp4)`);
-  } else {
-    console.log("  (AV1 bỏ qua: lần quay này H.264 đã nhỏ hơn)");
+  if (voiceFile) console.log(`  ${baseName}-voice.mp4  (H.264 + thuyết minh)`);
+  if (vttFile) console.log(`  ${baseName}.vtt        (phụ đề)`);
+  if (!voiceOnly) {
+    console.log(`  ${baseName}.mp4        (H.264, không tiếng, autoplay)`);
+    if (result.av1) {
+      console.log(`  ${baseName}.av1.webm   (AV1, nhẹ hơn mp4)`);
+    } else {
+      console.log("  (AV1 bỏ qua: lần quay này H.264 đã nhỏ hơn)");
+    }
+    console.log(`  ${baseName}-poster.jpg`);
   }
-  console.log(`  ${name}-poster.jpg`);
 
   if (!keepFrames) await rm(frameDir, { recursive: true, force: true }).catch(() => {});
 }

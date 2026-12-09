@@ -274,7 +274,7 @@ node scripts/demo/record.mjs login --keep-frames  # giữ frame gốc để enco
 - Khung hình được chụp qua CDP kèm mốc thời gian thật, nên video phát đúng tốc độ thao tác. Không dùng `recordVideo` của Playwright vì nó nén phiên dài về 25 fps và làm video chạy nhanh hơn thực tế.
 - Con trỏ chuột được vẽ bằng overlay trong trang, không phải ghép hậu kỳ; click không có hiệu ứng ripple.
 - Có thể thêm thuyết minh tiếng Việt bằng `scripts/demo/narration/<flow>.json`. Runner tự tổng hợp giọng đọc bằng edge-tts (qua `uv`, cần mạng lần đầu), kéo dài cảnh cho khớp câu nói, rồi xuất `demo-<flow>-voice.mp4` kèm phụ đề `demo-<flow>.vtt`. Không có file narration thì video vẫn không tiếng như trước.
-- Đầu ra trong `demo-output/` (đã gitignore): `demo-login.mp4` (H.264, `+faststart`), `demo-login.av1.webm` khi AV1 nhỏ hơn thật, `-voice.mp4` + `.vtt` khi có thuyết minh, và ảnh poster. Nếu H.264 đã nhỏ hơn, bản AV1 bị bỏ để tránh file vô ích.
+- Flow có narration chỉ xuất duy nhất `demo-<flow>-voice.mp4` + `demo-<flow>.vtt`. Thêm `--all` nếu cần cả bản không tiếng (`demo-<flow>.mp4`, `+faststart`), AV1 (`demo-<flow>.av1.webm`, chỉ khi nhỏ hơn thật) và poster. Tất cả nằm trong `demo-output/` (đã gitignore).
 - Runner báo dung lượng, bitrate và KB/s; không còn ngưỡng 5 MB nên không thoát lỗi khi video lớn. Video GW-142 dài 45 giây ở 1440×1000, 60 fps, CRF 18 hiện vào khoảng 2.5 MB (~55 KB/s).
 
 Thêm flow mới bằng cách tạo `scripts/demo/flows/<ten>.mjs` export `meta` và `run({ page, baseUrl, clickHuman, typeHuman, moveTo, hold, holdFor, cue, startRecording })`, rồi đăng ký trong `FLOWS` ở `scripts/demo/record.mjs`. Gọi `startRecording()` sau khi trang đầu đã render để bỏ qua khung hình trắng. Chi tiết đầy đủ ở [`scripts/demo/README.md`](scripts/demo/README.md).
