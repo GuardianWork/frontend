@@ -267,6 +267,7 @@ Vite dùng cache riêng theo lệnh và chế độ chạy để `dev`, `dev:moc
 ```sh
 npm run demo:login                 # quay flow đăng nhập
 DEMO_PORT=5299 npm run demo:login  # đổi cổng khi 5199 đang bận
+DEMO_WIDTH=1920 DEMO_HEIGHT=1080 npm run demo:login  # bản 16:9 1080p
 node scripts/demo/record.mjs login --keep-frames  # giữ frame gốc để encode lại
 ```
 

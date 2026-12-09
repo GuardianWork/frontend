@@ -32,7 +32,10 @@ const OUT_DIR = path.join(ROOT, "demo-output");
 const FRAMES_DIR = path.join(OUT_DIR, "frames");
 const VOICE_DIR = path.join(OUT_DIR, ".tts-cache");
 const NARRATION_DIR = path.join(ROOT, "scripts/demo/narration");
-const VIEWPORT = { width: 1440, height: 1000 };
+const VIEWPORT = {
+  width: Number(process.env.DEMO_WIDTH ?? 1440),
+  height: Number(process.env.DEMO_HEIGHT ?? 1000),
+};
 const DEMO_PORT = Number(process.env.DEMO_PORT ?? 5199);
 const BASE_URL = process.env.DEMO_BASE_URL ?? `http://127.0.0.1:${DEMO_PORT}`;
 const TAIL_SECONDS = 0.9; // hold the final frame so the cut does not feel abrupt
@@ -143,7 +146,11 @@ async function main() {
   }, 0);
   const tailSeconds = Math.max(TAIL_SECONDS, speechEnd - frameSpan + 0.15);
 
-  const name = `demo-${flow.meta.name}`;
+  const sizeTag =
+    VIEWPORT.width === 1440 && VIEWPORT.height === 1000
+      ? ""
+      : `-${VIEWPORT.width}x${VIEWPORT.height}`;
+  const name = `demo-${flow.meta.name}${sizeTag}`;
   const result = await encodeDemo({
     frames,
     outDir: OUT_DIR,

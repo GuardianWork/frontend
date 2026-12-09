@@ -26,6 +26,7 @@ Từ thư mục gốc repo:
 npm run demo:login                                  # quay flow đăng nhập
 node scripts/demo/record.mjs login --keep-frames    # giữ frame JPEG để encode lại
 DEMO_PORT=5299 npm run demo:login                   # đổi cổng khi 5199 bận
+DEMO_WIDTH=1920 DEMO_HEIGHT=1080 npm run demo:login  # bản 16:9 cho YouTube
 ```
 
 Tham số đầu tiên là tên flow. Cờ duy nhất hiện có là `--keep-frames`.
@@ -196,7 +197,10 @@ edge-tts dùng mạng của Microsoft và có thể ngắt kết nối; `tts_syn
 `record.mjs`:
 
 ```js
-const VIEWPORT = { width: 1440, height: 1000 }; // khung quay
+const VIEWPORT = {
+  width: Number(process.env.DEMO_WIDTH ?? 1440),
+  height: Number(process.env.DEMO_HEIGHT ?? 1000),
+}; // khung quay, cũng là kích thước xuất
 const TAIL_SECONDS = 0.9; // giữ khung cuối
 
 // trong lời gọi encodeDemo
@@ -226,6 +230,17 @@ Không có giới hạn dung lượng cứng. Nếu sau này cần chặn trong 
 | --------------- | ------------------------- | ----------------------------- |
 | `DEMO_PORT`     | `5199`                    | cổng mock + Vite của bản quay |
 | `DEMO_BASE_URL` | `http://127.0.0.1:<port>` | đổi khi muốn quay server khác |
+| `DEMO_WIDTH`    | `1440`                    | bề rộng khung quay + đầu ra   |
+| `DEMO_HEIGHT`   | `1000`                    | chiều cao khung quay + đầu ra |
+
+Đổi khung quay thì tên file có thêm kích thước, để bản 1440 không bị ghi đè:
+
+```sh
+DEMO_WIDTH=1920 DEMO_HEIGHT=1080 npm run demo:login
+# → demo-output/demo-login-1920x1080.mp4
+```
+
+1920×1080 chỉ nặng hơn ~6% so với 1440×1000 (484 KB so với 467 KB cho cùng 12 s), vì phần thêm vào chủ yếu là nền trắng. Chọn 1440×1000 khi nhúng README/landing, 1920×1080 khi đưa lên YouTube hoặc phát to.
 
 ## Sự cố
 
