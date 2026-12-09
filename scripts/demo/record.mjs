@@ -3,13 +3,16 @@
  * Records a scripted demo of the GuardianWork web app.
  *
  *   node scripts/demo/record.mjs login
- *   node scripts/demo/record.mjs login --keep-frames
+ *   node scripts/demo/record.mjs gw142 --keep-frames
  *
  * Frames are captured through CDP with real timestamps, then encoded for the
- * web. The mock API is used, so no real account or data is touched.
+ * web. Optional narration in narration/<flow>.json is synthesised first, so
+ * scene holds can be sized to the spoken line. The mock API is used, so no
+ * real account or data is touched.
  */
-import { mkdir, rm } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import {
   clickHuman,
   ensureMockServer,
@@ -20,15 +23,20 @@ import {
   startScreencast,
   typeHuman,
 } from "./lib/browser.mjs";
+import { mixNarration, muxNarration, placeNarration, writeVtt } from "./lib/audio.mjs";
 import { encodeDemo, formatBitrate, formatBytes, probe } from "./lib/encode.mjs";
+import { loadNarration, synthesizeNarration } from "./lib/tts.mjs";
 
 const ROOT = process.cwd();
 const OUT_DIR = path.join(ROOT, "demo-output");
 const FRAMES_DIR = path.join(OUT_DIR, "frames");
+const VOICE_DIR = path.join(OUT_DIR, ".tts-cache");
+const NARRATION_DIR = path.join(ROOT, "scripts/demo/narration");
 const VIEWPORT = { width: 1440, height: 1000 };
 const DEMO_PORT = Number(process.env.DEMO_PORT ?? 5199);
 const BASE_URL = process.env.DEMO_BASE_URL ?? `http://127.0.0.1:${DEMO_PORT}`;
 const TAIL_SECONDS = 0.9; // hold the final frame so the cut does not feel abrupt
+const VOICE_PAD_SECONDS = 0.35; // silence after each spoken line
 
 const FLOWS = {
   login: () => import("./flows/login.mjs"),
@@ -50,6 +58,11 @@ async function main() {
   }
   const flow = await loader();
 
+  const narrationEntries = await loadNarration(path.join(NARRATION_DIR, `${flow.meta.name}.json`));
+  const narration = narrationEntries
+    ? await synthesizeNarration(narrationEntries, { cacheDir: VOICE_DIR })
+    : null;
+
   await mkdir(FRAMES_DIR, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
   const frameDir = path.join(FRAMES_DIR, `${flow.meta.name}-${stamp}`);
@@ -60,6 +73,20 @@ async function main() {
   const page = await context.newPage();
   let recorder = null;
   let wallStart = 0;
+  const cues = [];
+
+  // A cue marks when a scene's narration should start. holdFor keeps the scene
+  // on screen until the line finishes, so the take is paced by the voice.
+  const cue = (id) => {
+    cues.push({ id, at: Date.now(), videoTime: 0 });
+  };
+  const holdFor = async (id, fallbackMs) => {
+    const line = narration?.get(id);
+    if (!line) return hold(fallbackMs);
+    const start = cues.findLast((item) => item.id === id)?.at ?? Date.now();
+    const remaining = start + (line.duration + VOICE_PAD_SECONDS) * 1000 - Date.now();
+    await sleep(Math.max(fallbackMs, remaining));
+  };
 
   try {
     await installCursor(page);
@@ -70,8 +97,10 @@ async function main() {
       typeHuman,
       moveTo,
       hold,
+      holdFor,
+      cue,
       startRecording: async () => {
-        recorder ??= await startScreencast(page, frameDir, VIEWPORT, { quality: 100 });
+        recorder ??= await startScreencast(page, frameDir, { ...VIEWPORT, quality: 100 });
         wallStart = Date.now();
       },
     });
@@ -86,29 +115,94 @@ async function main() {
   const frames = recorder?.frames ?? [];
   if (frames.length < 2) throw new Error("Recording produced too few frames");
 
+  const firstFrameWall = recorder.firstFrameWall || wallStart;
+  const frameSpan = frames.at(-1).ts - frames[0].ts;
+  for (const item of cues) item.videoTime = Math.max(0, (item.at - firstFrameWall) / 1000);
+  if (keepFrames) {
+    await writeFile(
+      path.join(frameDir, "timeline.json"),
+      JSON.stringify(
+        {
+          wallStart,
+          firstFrameWall,
+          frameSpan,
+          cues,
+          frames: frames.map((frame) => frame.ts - frames[0].ts),
+        },
+        null,
+        2,
+      ),
+    );
+  }
+
+  // Extend the last frame past any narration that outlives the repaints.
+  const speechEnd = cues.reduce((end, item) => {
+    const line = narration?.get(item.id);
+    if (!line) return end;
+    return Math.max(end, item.videoTime + line.duration + VOICE_PAD_SECONDS);
+  }, 0);
+  const tailSeconds = Math.max(TAIL_SECONDS, speechEnd - frameSpan + 0.15);
+
+  const name = `demo-${flow.meta.name}`;
   const result = await encodeDemo({
     frames,
     outDir: OUT_DIR,
-    name: `demo-${flow.meta.name}`,
-    width: 1440,
-    height: 1000,
-    tailSeconds: TAIL_SECONDS,
+    name,
+    width: VIEWPORT.width,
+    height: VIEWPORT.height,
+    tailSeconds,
   });
 
   const mp4 = await probe(result.mp4);
   const duration = mp4.duration;
   console.log(
     `\n▶ ${flow.meta.title} · ${duration.toFixed(1)}s · ${frames.length} frame · ` +
-      `${VIEWPORT.width}×${VIEWPORT.height} → ${mp4.width}×${mp4.height}`,
+      `${VIEWPORT.width}×${VIEWPORT.height}`,
   );
-  const drift = Math.abs(duration - TAIL_SECONDS - wallSeconds) / wallSeconds;
-  console.log(
-    `  Thời gian thực: ${wallSeconds.toFixed(1)}s · lệch ${(drift * 100).toFixed(1)}% ` +
-      `(đã trừ ${TAIL_SECONDS}s giữ khung cuối)`,
-  );
+  const drift = Math.abs(duration - wallSeconds) / wallSeconds;
+  console.log(`  Thời gian thực: ${wallSeconds.toFixed(1)}s · lệch ${(drift * 100).toFixed(1)}%`);
   console.log("─".repeat(74));
+
   const rows = [["mp4 h264", result.mp4]];
   if (result.av1) rows.push(["webm av1", result.av1]);
+
+  let voiceFile = null;
+  let vttFile = null;
+  if (narration) {
+    const segments = cues
+      .filter((item) => narration.has(item.id))
+      .map((item) => {
+        const line = narration.get(item.id);
+        return {
+          id: item.id,
+          start: item.videoTime,
+          file: line.file,
+          duration: line.duration,
+          text: line.text,
+        };
+      });
+
+    const { placed, warnings } = placeNarration(segments);
+    for (const warning of warnings) console.warn(`  ! ${warning}`);
+
+    const audioFile = path.join(OUT_DIR, `.${name}-narration.m4a`);
+    vttFile = path.join(OUT_DIR, `${name}.vtt`);
+    voiceFile = path.join(OUT_DIR, `${name}-voice.mp4`);
+
+    await mixNarration({ placed, duration, out: audioFile });
+    await writeVtt(placed, vttFile);
+    await muxNarration({ video: result.mp4, audio: audioFile, out: voiceFile });
+    await rm(audioFile, { force: true });
+
+    const last = placed.at(-1);
+    if (last && last.start + last.duration > duration) {
+      console.warn(
+        `  ! Thuyết minh vượt cuối video ${(last.start + last.duration - duration).toFixed(1)}s`,
+      );
+    }
+    rows.push(["mp4 + voice", voiceFile]);
+  }
+
   for (const [label, file] of rows) {
     const info = await probe(file);
     console.log(
@@ -125,19 +219,27 @@ async function main() {
     `Nguồn: ${result.source.frames} ảnh JPEG, ${formatBytes(result.source.bytes)} ` +
       `(${formatBytes(result.source.bytes / result.source.frames)}/frame).`,
   );
-
+  if (narration) {
+    const spoken = [...narration.values()].reduce((sum, line) => sum + line.duration, 0);
+    console.log(
+      `Thuyết minh: ${narration.size} câu, ${spoken.toFixed(1)}s nói · ${path.basename(vttFile)}`,
+    );
+  }
   console.log(
     `Tổng: ${formatBytes(mp4.bytes)} · ${(duration / 60).toFixed(1)} phút · ` +
       `~${formatBytes((mp4.bytes / duration) * 60)}/phút.`,
   );
+
   console.log(`\nĐầu ra: ${path.relative(ROOT, OUT_DIR)}/`);
-  console.log(`  demo-${flow.meta.name}.mp4        (H.264, web embed)`);
+  console.log(`  ${name}.mp4        (H.264, không tiếng, autoplay)`);
+  if (voiceFile) console.log(`  ${name}-voice.mp4  (H.264 + thuyết minh)`);
+  if (vttFile) console.log(`  ${name}.vtt        (phụ đề)`);
   if (result.av1) {
-    console.log(`  demo-${flow.meta.name}.av1.webm   (AV1, nhẹ hơn mp4)`);
+    console.log(`  ${name}.av1.webm   (AV1, nhẹ hơn mp4)`);
   } else {
     console.log("  (AV1 bỏ qua: lần quay này H.264 đã nhỏ hơn)");
   }
-  console.log(`  demo-${flow.meta.name}-poster.jpg`);
+  console.log(`  ${name}-poster.jpg`);
 
   if (!keepFrames) await rm(frameDir, { recursive: true, force: true }).catch(() => {});
 }

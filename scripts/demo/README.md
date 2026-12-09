@@ -4,6 +4,8 @@ Quay video demo của GuardianWork theo kịch bản, rồi encode về dung lư
 
 Video được chụp qua CDP kèm mốc thời gian thật, nên phát đúng tốc độ thao tác. Không dùng `recordVideo` của Playwright: nó ghi cố định 25 fps, bỏ frame khi encode không theo kịp và làm video chạy nhanh hơn thực tế gần 2 lần.
 
+Thuyết minh tiếng Việt là tuỳ chọn: đặt `narration/<flow>.json` là runner tự tổng hợp giọng đọc, kéo dài cảnh cho khớp câu nói, rồi ghép âm thanh và phụ đề vào bản `-voice.mp4`.
+
 Luôn quay bằng API mock trên cổng riêng, không đọc tài khoản hay dữ liệu thật và không đụng server dev đang chạy ở `5137`.
 
 ## Yêu cầu
@@ -11,7 +13,10 @@ Luôn quay bằng API mock trên cổng riêng, không đọc tài khoản hay d
 ```sh
 npx playwright install chromium   # nếu máy chưa có
 ffmpeg -version                   # cần cả ffprobe trong PATH
+uv --version                      # chỉ khi dùng thuyết minh (edge-tts)
 ```
+
+Thuyết minh dùng [`edge-tts`](https://github.com/rany2/edge-tts) qua `uv run --with edge-tts`, nên không cần cài Python package thủ công. Lần tổng hợp đầu cần mạng; sau đó audio nằm trong cache `demo-output/.tts-cache/` và quay lại được offline.
 
 ## Chạy
 
@@ -30,53 +35,73 @@ Runner tự dựng mock API + Vite trên cổng `5199` và tự tắt khi xong. 
 ## Đọc kết quả
 
 ```
-▶ Đăng nhập GuardianWork · 9.8s · 141 frame · 1440×1000 → 1440×1000
-  Thời gian thực: 9.0s · lệch 11.5% (đã trừ 0.9s giữ khung cuối)
-──────────────────────────────────────────────────────────────────
-mp4 h264       439.0 KB    0.37 Mbps   45.0 KB/s
-webm av1       277.8 KB    0.23 Mbps   28.4 KB/s
-Tổng: 439.0 KB · 0.2 phút · ~2.6 MB/phút.
+▶ Đăng nhập GuardianWork · 12.3s · 142 frame · 1440×1000
+  Thời gian thực: 12.2s · lệch 0.3%
+──────────────────────────────────────────────────────────────────────────
+mp4 h264       466.7 KB    0.31 Mbps   38.1 KB/s
+webm av1       273.4 KB    0.18 Mbps   22.3 KB/s
+mp4 + voice    516.8 KB    0.35 Mbps   42.2 KB/s
+──────────────────────────────────────────────────────────────────────────
+Nguồn: 142 ảnh JPEG, 23.0 MB (166.0 KB/frame).
+Thuyết minh: 2 câu, 8.2s nói · demo-login.vtt
+Tổng: 466.7 KB · 0.2 phút · ~2.2 MB/phút.
 ```
 
 - `lệch` là sai khác giữa độ dài video và thời gian chạy thật. Trên 5% là capture bị nghẽn.
 - Không có giới hạn dung lượng cứng; runner chỉ báo tổng và mức tiêu thụ mỗi phút.
+- `mp4 + voice` và dòng `Thuyết minh` chỉ hiện khi flow có file narration.
 
 Đầu ra nằm trong `demo-output/` ở gốc repo (đã gitignore):
 
 | File                         | Nội dung                                     |
 | ---------------------------- | -------------------------------------------- |
 | `demo-<flow>.mp4`            | bản giao web, H.264 + `faststart`            |
+| `demo-<flow>-voice.mp4`      | như trên, thêm track thuyết minh             |
+| `demo-<flow>.vtt`            | phụ đề WebVTT theo đúng mốc câu nói          |
 | `demo-<flow>.av1.webm`       | chỉ xuất hiện khi AV1 thực sự nhỏ hơn H.264  |
 | `demo-<flow>-poster.jpg`     | ảnh bìa 768 px                               |
-| `.<flow>-frames.txt`         | playlist concat, để debug timing             |
+| `.tts-cache/`                | mp3 từng câu, dùng lại giữa các lần quay     |
 | `frames/<flow>-<timestamp>/` | frame JPEG gốc, chỉ khi dùng `--keep-frames` |
+| `frames/.../timeline.json`   | mốc cue + timestamp frame, chỉ khi giữ frame |
 
 ## Luồng chạy
 
 ```
 npm run demo:login
   └─ record.mjs
-       1. ensureMockServer   dựng mock + Vite ở DEMO_PORT
-       2. launchRecorder     Chromium 1440×1000, DPR 1, locale vi-VN
-       3. installCursor      chèn overlay con trỏ vào mọi trang
-       4. flows/login.mjs    kịch bản thao tác
-       5. startScreencast    bắt JPEG mỗi lần UI repaint + timestamp thật
-       6. encodeDemo         playlist từ timestamp → ffmpeg → MP4 (+ AV1 nếu thắng)
-       7. report             dung lượng, bitrate, drift, MB/phút
+       1. synthesizeNarration  edge-tts cho narration/<flow>.json, có cache
+       2. ensureMockServer     dựng mock + Vite ở DEMO_PORT
+       3. launchRecorder       Chromium 1440×1000, DPR 1, locale vi-VN
+       4. installCursor        chèn overlay con trỏ vào mọi trang
+       5. flows/login.mjs      kịch bản thao tác, phát cue + holdFor
+       6. startScreencast      bắt JPEG mỗi lần UI repaint + timestamp thật
+       7. encodeDemo           frame → chuỗi CFR → ffmpeg → MP4 (+ AV1 nếu thắng)
+       8. placeNarration       đặt từng câu vào đúng mốc cue, xuất VTT
+       9. mix/mux              trộn âm thanh rồi ghép vào bản -voice.mp4
+      10. report               dung lượng, bitrate, drift, MB/phút
 ```
 
-Frame chỉ được ghi khi UI thay đổi, nên phần lớn thời lượng là ảnh tĩnh gần như miễn phí bitrate. Đó là lý do video 10 giây ở 1440×1000, 60 fps chỉ khoảng 440 KB.
+Frame chỉ được ghi khi UI thay đổi, nên phần lớn thời lượng là ảnh tĩnh gần như miễn phí bitrate. Đó là lý do video 10 giây ở 1440×1000, 60 fps chỉ khoảng 450 KB.
+
+Frame được giãn thành chuỗi ảnh đều 60 fps (symlink) trước khi encode. Không dùng concat demuxer: nó làm tròn thời lượng từng ảnh và cộng dồn thành video chậm khoảng 10%.
 
 ## Cấu trúc
 
 ```
 scripts/demo/
-  record.mjs          CLI: chọn flow, quay, encode, báo cáo đầu ra
+  record.mjs          CLI: chọn flow, quay, encode, thuyết minh, báo cáo
   flows/
     login.mjs         kịch bản đăng nhập
+    gw142.mjs         việc đã lưu/đã xem, báo cáo tin, đánh giá công ty
+  narration/
+    login.json        câu thuyết minh theo cue id
+    gw142.json
   lib/
     browser.mjs       mock server, Chromium, cursor overlay, screencast, thao tác "người thật"
-    encode.mjs        ffmpeg, playlist theo timestamp, probe
+    encode.mjs        ffmpeg, chuỗi frame CFR, probe
+    tts.mjs           tải narration, gọi edge-tts, cache mp3
+    tts_synth.py      script Python chạy trong uv (gọi tuần tự, có retry)
+    audio.mjs         đặt câu theo cue, xuất VTT, trộn và ghép âm thanh
 ```
 
 ## Thêm flow mới
@@ -90,19 +115,29 @@ export const meta = {
   description: "Mở danh sách việc, lọc, mở chi tiết và gửi ứng tuyển.",
 };
 
-export async function run({ page, baseUrl, clickHuman, typeHuman, moveTo, hold, startRecording }) {
+export async function run({
+  page,
+  baseUrl,
+  clickHuman,
+  typeHuman,
+  moveTo,
+  hold,
+  holdFor,
+  cue,
+  startRecording,
+}) {
   await page.goto(`${baseUrl}/login?role=candidate`, { waitUntil: "domcontentloaded" });
   await page.locator("#login-identifier").waitFor({ state: "visible" });
 
   await startRecording(); // gọi đúng một lần, sau khi trang đầu đã render
-  await hold(600);
+  await cue("form"); // câu "form" trong narration bắt đầu từ đây
 
   await clickHuman(page, page.locator("#login-identifier"));
   await typeHuman(page.locator("#login-identifier"), "candidate_demo");
 
   // Luôn chờ trạng thái UI thay vì sleep mù.
   await page.getByRole("heading", { name: "Tìm việc làm" }).waitFor();
-  await hold(1500);
+  await holdFor("form", 1_500); // giữ cảnh ít nhất 1.5s, hoặc tới khi câu nói xong
 }
 ```
 
@@ -119,13 +154,15 @@ Thêm script npm nếu cần: `"demo:apply": "node scripts/demo/record.mjs apply
 
 ### API truyền vào `run`
 
-| Hàm                                       | Công dụng                                      |
-| ----------------------------------------- | ---------------------------------------------- |
-| `clickHuman(page, locator, { settle })`   | di chuột có easing tới tâm phần tử rồi mới bấm |
-| `typeHuman(locator, text, { delay })`     | gõ từng ký tự, mặc định 55 ms                  |
-| `moveTo(page, x, y, { steps, duration })` | di chuyển chuột tự do                          |
-| `hold(ms)`                                | dừng có chủ đích                               |
-| `startRecording()`                        | bắt đầu ghi; gọi sau khi trang đầu render      |
+| Hàm                                       | Công dụng                                           |
+| ----------------------------------------- | --------------------------------------------------- |
+| `clickHuman(page, locator, { settle })`   | di chuột có easing tới tâm phần tử rồi mới bấm      |
+| `typeHuman(locator, text, { delay })`     | gõ từng ký tự, mặc định 55 ms                       |
+| `moveTo(page, x, y, { steps, duration })` | di chuyển chuột tự do                               |
+| `hold(ms)`                                | dừng có chủ đích                                    |
+| `cue(id)`                                 | đánh dấu mốc bắt đầu câu thuyết minh `id`           |
+| `holdFor(id, ms)`                         | giữ cảnh tới khi câu `id` đọc xong (tối thiểu `ms`) |
+| `startRecording()`                        | bắt đầu ghi; gọi sau khi trang đầu render           |
 
 Quy tắc để video không flaky:
 
@@ -133,6 +170,26 @@ Quy tắc để video không flaky:
 - Sau điều hướng, chờ phần tử đặc trưng của trang đích rồi mới `hold`.
 - Không dùng `locator.click()` trực tiếp: video sẽ không có chuyển động chuột.
 - Nếu cuối video còn skeleton/loading, chờ thêm dữ liệu hoặc tăng `hold`.
+
+## Thuyết minh và phụ đề
+
+Tạo `narration/<flow>.json` để bật thuyết minh cho flow đó. Không có file thì video không tiếng như trước.
+
+```json
+[
+  { "id": "form", "text": "Đăng nhập bằng tài khoản mẫu và chọn không gian tìm việc." },
+  { "id": "done", "text": "Xong. Ứng viên vào thẳng danh sách việc làm đang tuyển." }
+]
+```
+
+- `id` phải trùng với `cue("...")` trong flow; câu không có cue tương ứng sẽ bị bỏ qua (không báo lỗi).
+- Giọng mặc định `vi-VN-HoaiMyNeural`. Đổi trong `record.mjs` qua `synthesizeNarration(..., { voice })`, hoặc `rate` cho tốc độ.
+- Audio được cache theo hash `voice + rate + text` trong `demo-output/.tts-cache/`. Sửa câu chữ là sinh mp3 mới; xoá thư mục để tổng hợp lại từ đầu.
+- `holdFor(id, ms)` giữ cảnh cho tới khi câu đọc xong cộng 0.35s lặng, nên cảnh tự dài ra theo lời nói. Không cần chỉnh tay `hold`.
+- Mỗi câu được neo vào mốc cue của chính nó, không cộng dồn. Nếu hai câu chồng nhau, runner in `! ... chồng tiếng` và đẩy câu sau lùi lại.
+- Phụ đề suy ra từ cùng dữ liệu nên luôn khớp bản `-voice.mp4`. Nếu câu cuối vượt video, runner cảnh báo và kéo dài khung cuối.
+
+edge-tts dùng mạng của Microsoft và có thể ngắt kết nối; `tts_synth.py` tổng hợp tuần tự, thử lại 3 lần cho mỗi câu. File được ghi ra `.part` rồi mới đổi tên, nên cache không bao giờ chứa mp3 dở dang.
 
 ## Chỉnh chất lượng và dung lượng
 
@@ -172,17 +229,20 @@ Không có giới hạn dung lượng cứng. Nếu sau này cần chặn trong 
 
 ## Sự cố
 
-| Triệu chứng                     | Cách xử lý                                               |
-| ------------------------------- | -------------------------------------------------------- |
-| `Port 5199 is already in use`   | còn tiến trình cũ; `DEMO_PORT=5299 npm run demo:login`   |
-| `Unknown demo flow`             | tên flow chưa có trong `FLOWS`                           |
-| Thiếu Chromium                  | `npx playwright install chromium`                        |
-| `ffmpeg: not found`             | cài ffmpeg, kiểm tra cả `ffprobe`                        |
-| Video nhanh/chậm bất thường     | xem dòng `lệch`; trên 5% thì giảm thao tác nặng mỗi cảnh |
-| Kết thúc ở màn loading/skeleton | thêm `waitFor` cho dữ liệu rồi `hold` dài hơn            |
-| Không thấy con trỏ chuột        | flow quên `startRecording()` hoặc dùng `locator.click()` |
-| Không có file `.av1.webm`       | bình thường: AV1 lớn hơn H.264 nên bị bỏ                 |
-| Đầy đĩa `demo-output/frames/`   | do `--keep-frames`; xoá thủ công                         |
+| Triệu chứng                     | Cách xử lý                                                        |
+| ------------------------------- | ----------------------------------------------------------------- |
+| `Port 5199 is already in use`   | còn tiến trình cũ; `DEMO_PORT=5299 npm run demo:login`            |
+| `Unknown demo flow`             | tên flow chưa có trong `FLOWS`                                    |
+| Thiếu Chromium                  | `npx playwright install chromium`                                 |
+| `ffmpeg: not found`             | cài ffmpeg, kiểm tra cả `ffprobe`                                 |
+| `uv: not found`                 | cài uv, hoặc xoá file `narration/<flow>.json` để quay không tiếng |
+| TTS lỗi mạng / `Invalid data`   | chạy lại (đã có retry); cache lỗi tự bị xoá và tổng hợp lại       |
+| Video nhanh/chậm bất thường     | xem dòng `lệch`; trên 5% thì giảm thao tác nặng mỗi cảnh          |
+| Kết thúc ở màn loading/skeleton | thêm `waitFor` cho dữ liệu rồi `hold` dài hơn                     |
+| Không thấy con trỏ chuột        | flow quên `startRecording()` hoặc dùng `locator.click()`          |
+| Câu nói bị đẩy / `chồng tiếng`  | hai câu quá sát nhau; thêm `holdFor` cho cảnh trước               |
+| Không có file `.av1.webm`       | bình thường: AV1 lớn hơn H.264 nên bị bỏ                          |
+| Đầy đĩa `demo-output/frames/`   | do `--keep-frames`; xoá thủ công                                  |
 
 ## Lưu ý
 

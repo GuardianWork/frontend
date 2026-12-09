@@ -1,6 +1,6 @@
 /** Frame-capture + encoding pipeline for demo recordings. */
 import { execFile } from "node:child_process";
-import { mkdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, rm, stat, symlink } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 
@@ -52,31 +52,44 @@ export const formatBytes = (bytes) => {
 
 export const formatBitrate = (bps) => (bps ? `${(bps / 1e6).toFixed(2)} Mbps` : "—");
 
-const quote = (file) => file.replaceAll("'", "'\\''");
-
 /**
- * Builds a concat playlist from real frame timestamps. Frames are only written
- * when the page repaints, so each image keeps its true on-screen duration and
- * playback speed matches the recorded session exactly.
+ * Expands the timestamped frames into a constant-rate sequence of symlinks.
+ *
+ * The concat demuxer quantises each image duration to its internal time base,
+ * which accumulated to roughly 10% slower playback. Repeating frames at an
+ * exact fps keeps the total duration equal to the recorded span.
  */
-async function writePlaylist(frames, listFile, tailSeconds) {
-  const lines = [];
-  for (let index = 0; index < frames.length; index++) {
-    const frame = frames[index];
-    const next = frames[index + 1];
-    const duration = next ? Math.max(1 / 120, next.ts - frame.ts) : Math.max(1 / 30, tailSeconds);
-    lines.push(`file '${quote(frame.file)}'`, `duration ${duration.toFixed(6)}`);
-  }
-  lines.push(`file '${quote(frames.at(-1).file)}'`);
-  await writeFile(listFile, `${lines.join("\n")}\n`);
-}
+async function buildSequence(frames, dir, fps, tailSeconds) {
+  await mkdir(dir, { recursive: true });
+  const start = frames[0].ts;
+  const end = frames.at(-1).ts + tailSeconds;
+  let written = 0;
+  let previousBoundary = 0;
 
+  for (let index = 0; index < frames.length; index++) {
+    const nextTs = index + 1 < frames.length ? frames[index + 1].ts : end;
+    const boundary = Math.round((nextTs - start) * fps);
+    const count = Math.max(1, boundary - previousBoundary);
+    for (let repeat = 0; repeat < count; repeat++) {
+      const dest = path.join(dir, `s-${String(written++).padStart(6, "0")}.jpg`);
+      await symlink(frames[index].file, dest);
+    }
+    previousBoundary += count;
+  }
+
+  return {
+    pattern: path.join(dir, "s-%06d.jpg"),
+    count: written,
+    duration: written / fps,
+  };
+}
 export async function encodeDemo({
   frames,
   outDir,
   name,
   width = 1152,
   height = 800,
+  fps = 60,
   tailSeconds = 0.9,
 }) {
   await mkdir(outDir, { recursive: true });
@@ -84,20 +97,21 @@ export async function encodeDemo({
     await rm(path.join(outDir, file), { force: true });
   }
 
-  const playlist = path.join(outDir, `.${name}-frames.txt`);
-  await writePlaylist(frames, playlist, tailSeconds);
+  const sequenceDir = path.join(outDir, `.${name}-seq`);
+  await rm(sequenceDir, { recursive: true, force: true });
+  const sequence = await buildSequence(frames, sequenceDir, fps, tailSeconds);
 
   const mp4 = path.join(outDir, `${name}.mp4`);
   const av1 = path.join(outDir, `${name}.av1.webm`);
   const scale = `scale=${width}:${height}:flags=lanczos`;
-  const input = ["-f", "concat", "-safe", "0", "-i", playlist];
+  const input = ["-framerate", String(fps), "-i", sequence.pattern];
 
   await run("ffmpeg", [
     "-y",
     ...input,
     "-an",
     "-vf",
-    `${scale},fps=60`,
+    scale,
     "-c:v",
     "libx264",
     "-preset",
@@ -120,7 +134,7 @@ export async function encodeDemo({
     ...input,
     "-an",
     "-vf",
-    `${scale},fps=60`,
+    scale,
     "-c:v",
     "libsvtav1",
     "-crf",
@@ -161,6 +175,7 @@ export async function encodeDemo({
     0,
   );
   const source = { frames: frames.length, bytes: sourceBytes };
+  await rm(sequenceDir, { recursive: true, force: true }).catch(() => {});
 
-  return { source, mp4, av1: av1Out, poster };
+  return { source, mp4, av1: av1Out, poster, duration: sequence.duration };
 }

@@ -1,0 +1,12 @@
+[
+  { "id": "login", "text": "Đăng nhập bằng tài khoản ứng viên mẫu để bắt đầu." },
+  { "id": "applied", "text": "Mở Công việc của tôi. Tab Đã lưu hiển thị số tin đang lưu." },
+  { "id": "saved", "text": "Danh sách việc đã lưu, kèm trạng thái và hạn ứng tuyển." },
+  { "id": "unsave", "text": "Bỏ lưu ngay tại chỗ, bộ đếm giảm xuống còn hai." },
+  { "id": "recent", "text": "Đã xem gần đây xếp mới nhất trước, tin đã đóng được làm mờ." },
+  { "id": "clear", "text": "Xoá lịch sử cần xác nhận trong hộp thoại." },
+  { "id": "detail", "text": "Mở tin tuyển dụng và lưu lại bằng nút trên tiêu đề." },
+  { "id": "report", "text": "Báo cáo tin tuyển dụng với lý do cụ thể rồi gửi." },
+  { "id": "reviews", "text": "Đánh giá công ty có huy hiệu đã tuyển dụng." },
+  { "id": "edit", "text": "Sửa đánh giá, điểm trung bình cập nhật ngay." }
+]

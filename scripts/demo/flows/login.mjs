@@ -8,14 +8,25 @@ export const meta = {
 
 const ACCOUNT = { username: "candidate_demo", password: "Guardian123!" };
 
-export async function run({ page, baseUrl, clickHuman, typeHuman, moveTo, hold, startRecording }) {
+export async function run({
+  page,
+  baseUrl,
+  clickHuman,
+  typeHuman,
+  moveTo,
+  hold,
+  holdFor,
+  cue,
+  startRecording,
+}) {
   await page.goto(`${baseUrl}/login?role=candidate`, { waitUntil: "domcontentloaded" });
   const heading = page.getByRole("heading", { name: "Đăng nhập GuardianWork" });
   await heading.waitFor({ state: "visible" });
   await startRecording();
+  await cue("form");
 
   await moveTo(page, 860, 520, { duration: 420 });
-  await hold(900);
+  await hold(500);
 
   const identifier = page.locator("#login-identifier");
   await clickHuman(page, identifier);
@@ -25,7 +36,7 @@ export async function run({ page, baseUrl, clickHuman, typeHuman, moveTo, hold, 
   await clickHuman(page, password, { settle: 120 });
   await typeHuman(password, ACCOUNT.password, { delay: 65 });
 
-  await hold(450);
+  await holdFor("form", 450);
   const submit = page.getByRole("button", { name: "Đăng nhập", exact: true });
   await clickHuman(page, submit);
 
@@ -34,6 +45,8 @@ export async function run({ page, baseUrl, clickHuman, typeHuman, moveTo, hold, 
   // the URL alone would end the take on that empty frame.
   await page.locator("#login-identifier").waitFor({ state: "detached", timeout: 20_000 });
   await page.locator("main h1, main h2").first().waitFor({ state: "visible" });
+  // Speak while the destination loads instead of leaving dead air.
+  await cue("done");
   await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
-  await hold(2600);
+  await holdFor("done", 2600);
 }

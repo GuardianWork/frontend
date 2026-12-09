@@ -179,8 +179,10 @@ export async function startScreencast(page, dir, { width, height, quality = 88 }
   const frames = [];
   let index = 0;
   let pending = Promise.resolve();
+  let firstFrameWall = 0;
 
   const onFrame = ({ data, metadata, sessionId }) => {
+    if (!firstFrameWall) firstFrameWall = Date.now();
     const file = path.join(dir, `f-${String(index++).padStart(6, "0")}.jpg`);
     frames.push({ file, ts: metadata.timestamp });
     pending = pending.then(async () => {
@@ -200,6 +202,9 @@ export async function startScreencast(page, dir, { width, height, quality = 88 }
 
   return {
     frames,
+    get firstFrameWall() {
+      return firstFrameWall;
+    },
     stop: async () => {
       client.off("Page.screencastFrame", onFrame);
       await client.send("Page.stopScreencast").catch(() => {});
