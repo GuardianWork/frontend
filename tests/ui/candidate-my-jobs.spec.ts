@@ -3,6 +3,8 @@ import { test, expect, login } from "./fixtures";
 test("candidate tracks applications under My jobs, filters, searches and opens a receipt", async ({
   page,
 }) => {
+  // The seeded postings include both open and expired November deadlines.
+  await page.clock.setFixedTime(new Date("2026-11-20T05:00:00Z"));
   await login(page, "candidate_demo");
   await page.getByRole("link", { name: "Công việc của tôi", exact: true }).click();
   await expect(page).toHaveURL(/\/can\/applied$/);

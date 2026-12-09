@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -26,11 +26,17 @@ export function ClosureDialog({
   email,
   close,
   refresh,
+  requireReload,
+  nextRequestAt,
+  rememberCooldown,
 }: {
   action: ClosureAction;
   email: string;
   close: () => void;
   refresh: () => Promise<unknown>;
+  requireReload: () => void;
+  nextRequestAt: number;
+  rememberCooldown: (nextAt: number) => void;
 }) {
   const deletion = action === "deletion";
   const title = deletion ? "Yêu cầu xóa tài khoản" : "Tạm ngừng tài khoản";
@@ -40,33 +46,59 @@ export function ClosureDialog({
   const [delivery, setDelivery] = useState<CodeDelivery | null>(null);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
+  const codeInput = useRef<HTMLInputElement>(null);
+  const [returnFocus] = useState(() => document.activeElement as HTMLElement | null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [uncertain, setUncertain] = useState(false);
-  const cooldown = useCodeCooldown();
+  const cooldown = useCodeCooldown({ nextAt: nextRequestAt, onChange: rememberCooldown });
   const expired = !!delivery?.expiresAt && cooldown.now >= isoTime(delivery.expiresAt);
   const client = useQueryClient();
   const navigate = useNavigate();
+  useEffect(() => {
+    if (delivery?.deliveryAccepted) codeInput.current?.focus();
+  }, [delivery]);
+  async function handleError(cause: unknown, confirming = false) {
+    cooldown.reject(cause);
+    setError(accountError(cause, action));
+    const restricted = cause instanceof ApiError && [403, 409].includes(cause.status);
+    const ambiguous =
+      confirming && (!(cause instanceof ApiError) || cause.status === 0 || cause.status >= 500);
+    if (restricted || ambiguous) {
+      setUncertain(true);
+      requireReload();
+      setCode("");
+      setAck(false);
+      if (restricted) {
+        try {
+          await refresh();
+        } catch {
+          setError(`${accountError(cause, action)} Chưa tải lại được điều kiện tài khoản.`);
+        }
+      }
+    }
+  }
   async function request() {
-    if (lock.current || cooldown.seconds || !password) return;
+    if (lock.current || cooldown.seconds || !password || uncertain) return;
     lock.current = true;
     setBusy(true);
     setError("");
     setNotice("");
+    // A resend may replace the proof even if its response never reaches this browser.
+    setDelivery(null);
+    setCode("");
+    setAck(false);
     try {
       const result = await requestClosureCode(action, password);
       cooldown.accept(result);
       setDelivery(result);
-      setCode("");
-      setAck(false);
       setNotice(
         result.deliveryAccepted
           ? `Yêu cầu gửi mã ${deletion ? "xóa tài khoản" : "tạm ngừng"} đến ${email} đã được chấp nhận. Tài khoản chưa thay đổi.`
           : "Yêu cầu gửi mã chưa được chấp nhận. Tài khoản chưa thay đổi. Bạn có thể thử lại sau thời gian chờ.",
       );
     } catch (cause) {
-      cooldown.reject(cause);
-      setError(accountError(cause, action));
+      await handleError(cause);
     } finally {
       lock.current = false;
       setBusy(false);
@@ -77,6 +109,7 @@ export function ClosureDialog({
     if (
       lock.current ||
       !delivery?.deliveryAccepted ||
+      !password ||
       !ack ||
       !/^[0-9]{6}$/.test(code) ||
       expired ||
@@ -99,17 +132,7 @@ export function ClosureDialog({
         replace: true,
       });
     } catch (cause) {
-      setError(accountError(cause, action));
-      if (cause instanceof ApiError && (cause.status === 0 || cause.status >= 500))
-        setUncertain(true);
-      if (cause instanceof ApiError && [403, 409].includes(cause.status)) {
-        setUncertain(true);
-        void refresh().catch(() =>
-          setError(
-            "Điều kiện tài khoản đã thay đổi. Chưa tải lại được trạng thái; hãy đóng hộp thoại và tải lại tài khoản.",
-          ),
-        );
-      }
+      await handleError(cause, true);
     } finally {
       lock.current = false;
       setBusy(false);
@@ -122,7 +145,16 @@ export function ClosureDialog({
         if (!open && !lock.current) close();
       }}
     >
-      <DialogContent className="account-dialog" aria-busy={busy}>
+      <DialogContent
+        className="account-dialog"
+        aria-busy={busy}
+        hideClose={busy}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          if (returnFocus?.isConnected && !returnFocus.matches(":disabled")) returnFocus.focus();
+          else document.getElementById("lifecycle-title")?.focus();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
@@ -149,6 +181,7 @@ export function ClosureDialog({
             value={password}
             onChange={(value) => {
               setPassword(value);
+              setDelivery(null);
               setCode("");
               setAck(false);
             }}
@@ -172,6 +205,7 @@ export function ClosureDialog({
           {delivery?.deliveryAccepted && (
             <CodeChallenge
               id="closure-code"
+              inputRef={codeInput}
               value={code}
               onChange={setCode}
               delivery={delivery}
