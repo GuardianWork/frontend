@@ -14,6 +14,8 @@ Luôn quay bằng API mock trên cổng riêng, không đọc tài khoản hay d
 npx playwright install chromium   # nếu máy chưa có
 ffmpeg -version                   # cần cả ffprobe trong PATH
 uv --version                      # chỉ khi dùng thuyết minh (edge-tts)
+ffmpeg -filters | grep ass        # build ffmpeg cần libass để burn phụ đề
+fc-match "DejaVu Sans"            # font có đủ dấu tiếng Việt
 ```
 
 Thuyết minh dùng [`edge-tts`](https://github.com/rany2/edge-tts) qua `uv run --with edge-tts`, nên không cần cài Python package thủ công. Lần tổng hợp đầu cần mạng; sau đó audio nằm trong cache `demo-output/.tts-cache/` và quay lại được offline.
@@ -34,6 +36,7 @@ Tham số đầu tiên là tên flow. Cờ:
 
 - `--keep-frames` — giữ frame JPEG nguồn để encode lại hoặc debug timing.
 - `--all` — xuất đủ bản không tiếng, AV1 và poster. Mặc định flow có thuyết minh chỉ xuất `-voice.mp4` (kèm `.vtt`).
+- `--no-subs` — không burn phụ đề vào hình; vẫn giữ file `.vtt` rời.
 - `DEMO_WIDTH` / `DEMO_HEIGHT` — đổi khung quay; tên file có thêm kích thước.
 
 Runner tự dựng mock API + Vite trên cổng `5199` và tự tắt khi xong. Tài khoản mẫu: `candidate_demo` / `Guardian123!`.
@@ -221,6 +224,87 @@ Tạo `narration/<flow>.json` để bật thuyết minh cho flow đó. Không c�
 - `holdFor(id, ms)` giữ cảnh cho tới khi câu đọc xong cộng 0.35s lặng, nên cảnh tự dài ra theo lời nói. Không cần chỉnh tay `hold`.
 - Mỗi câu được neo vào mốc cue của chính nó, không cộng dồn. Nếu hai câu chồng nhau, runner in `! ... chồng tiếng` và đẩy câu sau lùi lại.
 - Phụ đề suy ra từ cùng dữ liệu nên luôn khớp bản `-voice.mp4`. Nếu câu cuối vượt video, runner cảnh báo và kéo dài khung cuối.
+- Phụ đề được **burn thẳng vào hình** (máy chiếu/trình chiếu thường bỏ qua `.vtt` rời). File `.vtt` vẫn được giữ để upload YouTube hoặc bật/tắt trên web.
+- Kiểu duy nhất: chữ trắng trên nền đen mờ 70%, canh giữa, font Noto Sans, cỡ `height/26` (~42 px ở 1080p), cách đáy `height/15` — giống phụ đề YouTube.
+- Muốn tắt burn: `--no-subs`. Muốn chỉnh cỡ chữ, màu, lề: sửa `CAPTION_STYLE` trong `lib/audio.mjs`.
+
+### Thêm phụ đề cho flow mới
+
+Ví dụ flow `apply-job`. Tên file narration phải trùng `meta.name`, nếu lệch thì runner coi như flow không có thuyết minh.
+
+1. Tạo `flows/apply-job.mjs`:
+
+```js
+export const meta = {
+  name: "apply-job", // phải trùng tên file trong narration/
+  title: "Ứng tuyển một việc làm",
+  description: "Mở danh sách việc, xem chi tiết rồi gửi ứng tuyển.",
+};
+
+export async function run({
+  page,
+  baseUrl,
+  clickHuman,
+  typeHuman,
+  moveTo,
+  hold,
+  holdFor,
+  cue,
+  startRecording,
+}) {
+  await page.goto(`${baseUrl}/login?role=candidate`, { waitUntil: "domcontentloaded" });
+  await page.locator("#login-identifier").waitFor({ state: "visible" });
+  await startRecording();
+
+  await cue("open"); // câu "open" bắt đầu từ đây
+  await page.getByRole("heading", { name: "Tìm việc làm" }).waitFor();
+  await holdFor("open", 1_500); // giữ cảnh tới khi câu đọc xong
+
+  await cue("detail"); // câu tiếp theo có mốc riêng, không cộng dồn
+  await clickHuman(page, page.locator(".job-card").first());
+  await holdFor("detail", 1_800);
+}
+```
+
+2. Tạo `narration/apply-job.json`. `id` là tên cue, `text` là câu hiển thị và cũng là câu được đọc:
+
+```json
+[
+  { "id": "open", "text": "Mở danh sách việc làm đang tuyển." },
+  { "id": "detail", "text": "Chọn một tin để xem chi tiết." }
+]
+```
+
+3. Đăng ký flow trong `FLOWS` (`record.mjs`), thêm script npm nếu muốn:
+
+```js
+const FLOWS = {
+  login: () => import("./flows/login.mjs"),
+  "apply-job": () => import("./flows/apply-job.mjs"),
+};
+```
+
+```json
+"demo:apply": "node scripts/demo/record.mjs apply-job"
+```
+
+4. Chạy:
+
+```sh
+npm run demo:apply
+# hoặc
+node scripts/demo/record.mjs apply-job
+```
+
+Kết quả trong `demo-output/`: `demo-apply-job-voice.mp4` (đã burn phụ đề) và `demo-apply-job.vtt`.
+
+Quy tắc để phụ đề khớp hình:
+
+- `cue` đặt **trước** thao tác của cảnh, ngay khi trang đã hiện đúng nội dung cần nói.
+- `holdFor` đặt ở cuối cảnh; nó chờ đủ độ dài câu nói rồi mới sang cảnh sau.
+- `id` không có trong file JSON thì bỏ qua; `id` trong JSON không có `cue` cũng bị bỏ qua. Cả hai trường hợp đều không báo lỗi, nên đối chiếu lại khi phụ đề thiếu câu.
+- Sửa `text` thì lần chạy sau tự tổng hợp giọng mới; không cần xoá cache.
+- Muốn video không chữ: thêm `--no-subs`. File `.vtt` vẫn được tạo.
 
 edge-tts dùng mạng của Microsoft và có thể ngắt kết nối; `tts_synth.py` tổng hợp tuần tự, thử lại 3 lần cho mỗi câu. File được ghi ra `.part` rồi mới đổi tên, nên cache không bao giờ chứa mp3 dở dang.
 

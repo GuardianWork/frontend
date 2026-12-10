@@ -25,7 +25,7 @@ import {
   typeHuman,
   waitForHttp,
 } from "./lib/browser.mjs";
-import { mixNarration, muxNarration, placeNarration, writeVtt } from "./lib/audio.mjs";
+import { mixNarration, muxNarration, placeNarration, writeAss, writeVtt } from "./lib/audio.mjs";
 import { encodeDemo, formatBitrate, formatBytes, probe } from "./lib/encode.mjs";
 import { loadNarration, synthesizeNarration } from "./lib/tts.mjs";
 
@@ -53,11 +53,12 @@ function parseArgs(argv) {
     flowName: argv.find((arg) => !arg.startsWith("-")) ?? "login",
     keepFrames: argv.includes("--keep-frames"),
     all: argv.includes("--all"),
+    noSubs: argv.includes("--no-subs"),
   };
 }
 
 async function main() {
-  const { flowName, keepFrames, all } = parseArgs(process.argv.slice(2));
+  const { flowName, keepFrames, all, noSubs } = parseArgs(process.argv.slice(2));
   const loader = FLOWS[flowName];
   if (!loader) {
     throw new Error(`Unknown demo flow "${flowName}". Available: ${Object.keys(FLOWS).join(", ")}`);
@@ -175,29 +176,12 @@ async function main() {
   // encoded, but as a hidden intermediate that is deleted after muxing.
   const voiceOnly = Boolean(narration) && !all;
   const name = voiceOnly ? `.${baseName}-silent` : baseName;
-  const result = await encodeDemo({
-    frames,
-    outDir: OUT_DIR,
-    name,
-    width: VIEWPORT.width,
-    height: VIEWPORT.height,
-    tailSeconds,
-    av1: !voiceOnly,
-    poster: !voiceOnly,
-  });
 
-  const mp4 = await probe(result.mp4);
-  const duration = mp4.duration;
-  console.log(
-    `\n▶ ${flow.meta.title} · ${duration.toFixed(1)}s · ${frames.length} frame · ` +
-      `${VIEWPORT.width}×${VIEWPORT.height}`,
-  );
-  const drift = Math.abs(duration - wallSeconds) / wallSeconds;
-  console.log(`  Thời gian thực: ${wallSeconds.toFixed(1)}s · lệch ${(drift * 100).toFixed(1)}%`);
-  console.log("─".repeat(74));
-
-  let voiceFile = null;
+  // Subtitles are burned into the picture by default: slide/projector players
+  // often ignore an external .vtt. --no-subs keeps the clean video instead.
   let vttFile = null;
+  let assFile = null;
+  let placed = [];
   if (narration) {
     const segments = cues
       .filter((item) => narration.has(item.id))
@@ -212,15 +196,46 @@ async function main() {
         };
       });
 
-    const { placed, warnings } = placeNarration(segments);
-    for (const warning of warnings) console.warn(`  ! ${warning}`);
-
-    const audioFile = path.join(OUT_DIR, `.${baseName}-narration.m4a`);
+    const placement = placeNarration(segments);
+    placed = placement.placed;
+    for (const warning of placement.warnings) console.warn(`  ! ${warning}`);
     vttFile = path.join(OUT_DIR, `${baseName}.vtt`);
+    await writeVtt(placed, vttFile);
+    if (!noSubs && placed.length > 0) {
+      assFile = path.join(OUT_DIR, `.${baseName}-burn.ass`);
+      await writeAss(placed, assFile, VIEWPORT);
+    }
+  }
+
+  const result = await encodeDemo({
+    frames,
+    outDir: OUT_DIR,
+    name,
+    width: VIEWPORT.width,
+    height: VIEWPORT.height,
+    tailSeconds,
+    av1: !voiceOnly,
+    poster: !voiceOnly,
+    subtitles: assFile ? { file: assFile } : null,
+  });
+  if (assFile) await rm(assFile, { force: true });
+
+  const mp4 = await probe(result.mp4);
+  const duration = mp4.duration;
+  console.log(
+    `\n▶ ${flow.meta.title} · ${duration.toFixed(1)}s · ${frames.length} frame · ` +
+      `${VIEWPORT.width}×${VIEWPORT.height}`,
+  );
+  const drift = Math.abs(duration - wallSeconds) / wallSeconds;
+  console.log(`  Thời gian thực: ${wallSeconds.toFixed(1)}s · lệch ${(drift * 100).toFixed(1)}%`);
+  console.log("─".repeat(74));
+
+  let voiceFile = null;
+  if (narration) {
+    const audioFile = path.join(OUT_DIR, `.${baseName}-narration.m4a`);
     voiceFile = path.join(OUT_DIR, `${baseName}-voice.mp4`);
 
     await mixNarration({ placed, duration, out: audioFile });
-    await writeVtt(placed, vttFile);
     await muxNarration({ video: result.mp4, audio: audioFile, out: voiceFile });
     await rm(audioFile, { force: true });
 
@@ -263,7 +278,10 @@ async function main() {
   );
   if (narration) {
     const spoken = [...narration.values()].reduce((sum, line) => sum + line.duration, 0);
-    console.log(`Thuyết minh: ${narration.size} câu, ${spoken.toFixed(1)}s nói.`);
+    console.log(
+      `Thuyết minh: ${narration.size} câu, ${spoken.toFixed(1)}s nói` +
+        (noSubs ? "." : " · đã burn phụ đề."),
+    );
   }
   const delivered = voiceOnly ? await probe(voiceFile) : mp4;
   console.log(

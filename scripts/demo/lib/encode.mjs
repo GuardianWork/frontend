@@ -93,6 +93,7 @@ export async function encodeDemo({
   tailSeconds = 0.9,
   av1 = true,
   poster = true,
+  subtitles = null,
 }) {
   await mkdir(outDir, { recursive: true });
   for (const file of [`${name}.mp4`, `${name}.av1.webm`, `${name}-poster.jpg`]) {
@@ -106,49 +107,61 @@ export async function encodeDemo({
   const mp4 = path.join(outDir, `${name}.mp4`);
   const av1Path = path.join(outDir, `${name}.av1.webm`);
   const scale = `scale=${width}:${height}:flags=lanczos`;
+  // Burned-in subtitles: the ASS file lives next to the outputs, so ffmpeg runs
+  // with that directory as its working folder and only sees a plain file name.
+  const filter = subtitles ? `${scale},ass=${path.basename(subtitles.file)}` : scale;
+  const ffmpegOptions = subtitles ? { cwd: outDir } : {};
   const input = ["-framerate", String(fps), "-i", sequence.pattern];
 
-  await run("ffmpeg", [
-    "-y",
-    ...input,
-    "-an",
-    "-vf",
-    scale,
-    "-c:v",
-    "libx264",
-    "-preset",
-    "slow",
-    "-crf",
-    "18",
-    "-tune",
-    "stillimage",
-    "-pix_fmt",
-    "yuv420p",
-    "-profile:v",
-    "high",
-    "-movflags",
-    "+faststart",
-    mp4,
-  ]);
-
-  let av1Out = null;
-  if (av1) {
-    await run("ffmpeg", [
+  await run(
+    "ffmpeg",
+    [
       "-y",
       ...input,
       "-an",
       "-vf",
-      scale,
+      filter,
       "-c:v",
-      "libsvtav1",
-      "-crf",
-      "46",
+      "libx264",
       "-preset",
-      "6",
+      "slow",
+      "-crf",
+      "18",
+      "-tune",
+      "stillimage",
       "-pix_fmt",
       "yuv420p",
-      av1Path,
-    ]);
+      "-profile:v",
+      "high",
+      "-movflags",
+      "+faststart",
+      mp4,
+    ],
+    ffmpegOptions,
+  );
+
+  let av1Out = null;
+  if (av1) {
+    await run(
+      "ffmpeg",
+      [
+        "-y",
+        ...input,
+        "-an",
+        "-vf",
+        filter,
+        "-c:v",
+        "libsvtav1",
+        "-crf",
+        "46",
+        "-preset",
+        "6",
+        "-pix_fmt",
+        "yuv420p",
+        av1Path,
+      ],
+      ffmpegOptions,
+    );
 
     const av1Bytes = await fileSize(av1Path);
     const mp4Bytes = await fileSize(mp4);

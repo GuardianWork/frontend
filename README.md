@@ -274,8 +274,10 @@ node scripts/demo/record.mjs login --keep-frames  # giữ frame gốc để enco
 - Khung hình được chụp qua CDP kèm mốc thời gian thật, nên video phát đúng tốc độ thao tác. Không dùng `recordVideo` của Playwright vì nó nén phiên dài về 25 fps và làm video chạy nhanh hơn thực tế.
 - Con trỏ chuột được vẽ bằng overlay trong trang, không phải ghép hậu kỳ; click không có hiệu ứng ripple.
 - Có thể thêm thuyết minh tiếng Việt bằng `scripts/demo/narration/<flow>.json`. Runner tự tổng hợp giọng đọc bằng edge-tts (qua `uv`, cần mạng lần đầu), kéo dài cảnh cho khớp câu nói, rồi xuất `demo-<flow>-voice.mp4` kèm phụ đề `demo-<flow>.vtt`. Không có file narration thì video vẫn không tiếng như trước.
-- Flow có narration chỉ xuất duy nhất `demo-<flow>-voice.mp4` + `demo-<flow>.vtt`. Thêm `--all` nếu cần cả bản không tiếng (`demo-<flow>.mp4`, `+faststart`), AV1 (`demo-<flow>.av1.webm`, chỉ khi nhỏ hơn thật) và poster. Tất cả nằm trong `demo-output/` (đã gitignore).
+- Flow có narration chỉ xuất duy nhất `demo-<flow>-voice.mp4` (đã burn phụ đề kiểu YouTube: chữ trắng trên nền đen mờ, canh giữa) + `demo-<flow>.vtt`. Thêm `--no-subs` để giữ hình sạch, hoặc `--all` nếu cần cả bản không tiếng (`demo-<flow>.mp4`, `+faststart`), AV1 (`demo-<flow>.av1.webm`, chỉ khi nhỏ hơn thật) và poster. Tất cả nằm trong `demo-output/` (đã gitignore).
 - Runner báo dung lượng, bitrate và KB/s; không còn ngưỡng 5 MB nên không thoát lỗi khi video lớn. Mặc định quay 1920×1080 (16:9) cho thuyết trình, 60 fps, CRF 18, khoảng 2.3 MB/phút.
+
+Thêm phụ đề cho flow mới (narration JSON + `cue`/`holdFor` + đăng ký `FLOWS`): xem [hướng dẫn từng bước](scripts/demo/README.md#thêm-phụ-đề-cho-flow-mới).
 
 Thêm flow mới bằng cách tạo `scripts/demo/flows/<ten>.mjs` export `meta` và `run({ page, baseUrl, clickHuman, typeHuman, moveTo, hold, holdFor, cue, startRecording })`, rồi đăng ký trong `FLOWS` ở `scripts/demo/record.mjs`. Gọi `startRecording()` sau khi trang đầu đã render để bỏ qua khung hình trắng. Chi tiết đầy đủ ở [`scripts/demo/README.md`](scripts/demo/README.md).
 
