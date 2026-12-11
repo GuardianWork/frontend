@@ -44,3 +44,6 @@ playwright-report/
 
 # Generated design review captures
 .impeccable/review/
+
+# Rendered demo videos and their raw recordings
+demo-output/

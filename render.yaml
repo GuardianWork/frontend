@@ -14,7 +14,7 @@ services:
     healthCheckPath: /
     envVars:
       - key: NODE_VERSION
-        value: "22"
+        value: "24"
       - key: NITRO_PRESET
         value: node-server
       - key: VITE_API_BASE_URL
