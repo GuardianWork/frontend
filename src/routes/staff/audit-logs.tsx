@@ -33,7 +33,6 @@ import {
   type StaffActivity,
   type StaffActivityPage,
 } from "@/services/staffActivities";
-import { ReportActivityHistory } from "@/components/admin/ReportActivityHistory";
 import "@/components/admin/audit-logs.css";
 
 export const Route = createFileRoute("/staff/audit-logs")({
@@ -95,6 +94,9 @@ const stateLabels: Record<string, string> = {
   PENDING_REVIEW: "Chờ xét duyệt",
   APPROVED: "Đã duyệt",
   WITHDRAWN: "Đã rút yêu cầu duyệt",
+  OPEN: "Mới tiếp nhận",
+  IN_REVIEW: "Đang xem xét",
+  RESOLVED: "Đã xử lý",
   PUBLISHED: "Đang tuyển",
   PAUSED: "Đã tạm dừng tuyển",
   CLOSED: "Đã đóng tin",
@@ -118,6 +120,9 @@ const tones: Record<string, StaffStatusTone> = {
   DRAFT: "neutral",
   DELETED: "neutral",
   WITHDRAWN: "neutral",
+  OPEN: "info",
+  IN_REVIEW: "pending",
+  RESOLVED: "verified",
 };
 const actionTones: Record<keyof typeof ACTIVITY_ACTIONS, StaffStatusTone> = {
   BAN_ACCOUNT: "purple",
@@ -127,6 +132,9 @@ const actionTones: Record<keyof typeof ACTIVITY_ACTIONS, StaffStatusTone> = {
   APPROVE_COMPANY: "verified",
   REJECT_COMPANY: "rejected",
   REVIEW_COMPANY: "info",
+  REVIEW_REPORT: "pending",
+  RESOLVE_REPORT: "verified",
+  REJECT_REPORT: "rejected",
 };
 const actionIcons = {
   BAN_ACCOUNT: LockKeyhole,
@@ -136,6 +144,9 @@ const actionIcons = {
   APPROVE_COMPANY: BadgeCheck,
   REJECT_COMPANY: BadgeX,
   REVIEW_COMPANY: ClipboardCheck,
+  REVIEW_REPORT: Clock3,
+  RESOLVE_REPORT: Check,
+  REJECT_REPORT: X,
 };
 function state(
   value: string | boolean | null | undefined,
@@ -182,7 +193,6 @@ function formatTime(value: string | null | undefined) {
   return Number.isNaN(date.getTime()) ? missing : vietnamTime.format(date);
 }
 function ActivityHistoryPage() {
-  const [source, setSource] = useState<"system" | "reports">("system");
   const [filters, setFilters] = useState<ActivityFilters>(initialFilters);
   const [page, setPage] = useState(0);
   const [result, setResult] = useState<StaffActivityPage | null>(null);
@@ -214,7 +224,7 @@ function ActivityHistoryPage() {
     const controller = new AbortController();
     setResult(null);
     setError(null);
-    if (source !== "system" || validation) {
+    if (validation) {
       setLoading(false);
       return () => controller.abort();
     }
@@ -244,7 +254,7 @@ function ActivityHistoryPage() {
       },
     );
     return () => controller.abort();
-  }, [filters, page, retry, validation, source]);
+  }, [filters, page, retry, validation]);
   function change(patch: Partial<ActivityFilters>) {
     setFilters((current) => ({ ...current, ...patch }));
     setPage(0);
@@ -286,261 +296,239 @@ function ActivityHistoryPage() {
           <p>Xem lại các thao tác bạn đã thực hiện · Giờ Việt Nam (UTC+7)</p>
         </div>
       </div>
-      <div className="staff-activity-sources" role="group" aria-label="Nguồn hoạt động">
-        <button
-          type="button"
-          aria-pressed={source === "system"}
-          onClick={() => setSource("system")}
-        >
-          Hoạt động hệ thống
-        </button>
-        <button
-          type="button"
-          aria-pressed={source === "reports"}
-          onClick={() => setSource("reports")}
-        >
-          Báo cáo vi phạm · Trình duyệt
-        </button>
-      </div>
-      {source === "reports" ? (
-        <ReportActivityHistory />
-      ) : (
-        <section className="admin-panel audit-panel" aria-labelledby="activity-list-title">
-          <div className="admin-panel-heading">
-            <div>
-              <h2 id="activity-list-title">Hoạt động đã ghi nhận</h2>
-              <p>
-                {tableSort.sort.key === "occurredAt" && tableSort.sort.direction === "desc"
-                  ? "Mới nhất trước"
-                  : "Sắp xếp trong trang hiện tại"}{" "}
-                · 20 bản ghi mỗi trang
-              </p>
-            </div>
+      <section className="admin-panel audit-panel" aria-labelledby="activity-list-title">
+        <div className="admin-panel-heading">
+          <div>
+            <h2 id="activity-list-title">Hoạt động đã ghi nhận</h2>
+            <p>
+              {tableSort.sort.key === "occurredAt" && tableSort.sort.direction === "desc"
+                ? "Mới nhất trước"
+                : "Sắp xếp trong trang hiện tại"}{" "}
+              · 20 bản ghi mỗi trang
+            </p>
           </div>
-          <div className="admin-sample-toolbar audit-toolbar">
-            <div className="audit-filters">
-              <label className="admin-sample-filter">
-                Từ ngày
-                <input
-                  type="date"
-                  value={filters.fromDate}
-                  onChange={(e) => change({ fromDate: e.target.value })}
-                  aria-invalid={Boolean(validation) || undefined}
-                  aria-describedby={validation ? "activity-filter-error" : undefined}
-                />
-              </label>
-              <label className="admin-sample-filter">
-                Đến ngày
-                <input
-                  type="date"
-                  value={filters.toDate}
-                  onChange={(e) => change({ toDate: e.target.value })}
-                  aria-invalid={Boolean(validation) || undefined}
-                  aria-describedby={validation ? "activity-filter-error" : undefined}
-                />
-              </label>
-              <label className="admin-sample-filter">
-                Nhóm hoạt động
-                <select
-                  value={filters.category}
-                  onChange={(e) => changeCategory(e.target.value as ActivityCategory | "")}
-                >
-                  <option value="">Tất cả nhóm</option>
-                  {Object.entries(ACTIVITY_CATEGORIES).map(([value, label]) => (
+        </div>
+        <div className="admin-sample-toolbar audit-toolbar">
+          <div className="audit-filters">
+            <label className="admin-sample-filter">
+              Từ ngày
+              <input
+                type="date"
+                value={filters.fromDate}
+                onChange={(e) => change({ fromDate: e.target.value })}
+                aria-invalid={Boolean(validation) || undefined}
+                aria-describedby={validation ? "activity-filter-error" : undefined}
+              />
+            </label>
+            <label className="admin-sample-filter">
+              Đến ngày
+              <input
+                type="date"
+                value={filters.toDate}
+                onChange={(e) => change({ toDate: e.target.value })}
+                aria-invalid={Boolean(validation) || undefined}
+                aria-describedby={validation ? "activity-filter-error" : undefined}
+              />
+            </label>
+            <label className="admin-sample-filter">
+              Nhóm hoạt động
+              <select
+                value={filters.category}
+                onChange={(e) => changeCategory(e.target.value as ActivityCategory | "")}
+              >
+                <option value="">Tất cả nhóm</option>
+                {Object.entries(ACTIVITY_CATEGORIES).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="admin-sample-filter">
+              Hành động
+              <select
+                value={filters.action}
+                disabled={!filters.category}
+                onChange={(e) => changeAction(e.target.value as ActivityFilters["action"])}
+              >
+                <option value="">Tất cả hành động</option>
+                {filters.category &&
+                  ACTIONS_BY_CATEGORY[filters.category].map((value) => (
                     <option key={value} value={value}>
-                      {label}
+                      {ACTIVITY_ACTIONS[value]}
                     </option>
                   ))}
-                </select>
-              </label>
-              <label className="admin-sample-filter">
-                Hành động
-                <select
-                  value={filters.action}
-                  disabled={!filters.category}
-                  onChange={(e) => changeAction(e.target.value as ActivityFilters["action"])}
-                >
-                  <option value="">Tất cả hành động</option>
-                  {filters.category &&
-                    ACTIONS_BY_CATEGORY[filters.category].map((value) => (
-                      <option key={value} value={value}>
-                        {ACTIVITY_ACTIONS[value]}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              <label className="admin-sample-filter">
-                Loại đối tượng
-                <select
-                  value={filters.targetType}
-                  disabled={!filters.category}
-                  onChange={(e) =>
-                    change({
-                      targetType: e.target.value as ActivityFilters["targetType"],
-                      targetId: "",
-                    })
-                  }
-                >
-                  <option value="">Tất cả loại</option>
-                  {filters.category &&
-                    TARGETS_BY_CATEGORY[filters.category].map((value) => (
-                      <option key={value} value={value}>
-                        {ACTIVITY_TARGETS[value]}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              <label className="admin-sample-filter">
-                Mã đối tượng
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  value={filters.targetId}
-                  disabled={!filters.targetType}
-                  onChange={(e) => change({ targetId: e.target.value })}
-                  placeholder="Ví dụ: 123"
-                  aria-invalid={Boolean(filters.targetId && validation) || undefined}
-                  aria-describedby={validation ? "activity-filter-error" : undefined}
-                />
-              </label>
+              </select>
+            </label>
+            <label className="admin-sample-filter">
+              Loại đối tượng
+              <select
+                value={filters.targetType}
+                disabled={!filters.category}
+                onChange={(e) =>
+                  change({
+                    targetType: e.target.value as ActivityFilters["targetType"],
+                    targetId: "",
+                  })
+                }
+              >
+                <option value="">Tất cả loại</option>
+                {filters.category &&
+                  TARGETS_BY_CATEGORY[filters.category].map((value) => (
+                    <option key={value} value={value}>
+                      {ACTIVITY_TARGETS[value]}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label className="admin-sample-filter">
+              Mã đối tượng
+              <input
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                value={filters.targetId}
+                disabled={!filters.targetType}
+                onChange={(e) => change({ targetId: e.target.value })}
+                placeholder="Ví dụ: 123"
+                aria-invalid={Boolean(filters.targetId && validation) || undefined}
+                aria-describedby={validation ? "activity-filter-error" : undefined}
+              />
+            </label>
+            <button
+              type="button"
+              className="admin-text-link"
+              onClick={() => {
+                setFilters(initialFilters());
+                setPage(0);
+              }}
+            >
+              Đặt lại bộ lọc
+            </button>
+          </div>
+          {validation && (
+            <p id="activity-filter-error" className="audit-date-error" role="alert">
+              {validation}
+            </p>
+          )}
+        </div>
+        {!validation && error && (
+          <div className="activity-feedback activity-error" role="alert">
+            <p>{error.message}</p>
+            {error.status !== 403 && error.status !== 401 && (
               <button
                 type="button"
-                className="admin-text-link"
-                onClick={() => {
-                  setFilters(initialFilters());
-                  setPage(0);
-                }}
+                className="admin-secondary-action"
+                onClick={() => setRetry((value) => value + 1)}
               >
-                Đặt lại bộ lọc
+                Thử lại
               </button>
-            </div>
-            {validation && (
-              <p id="activity-filter-error" className="audit-date-error" role="alert">
-                {validation}
-              </p>
             )}
           </div>
-          {!validation && error && (
-            <div className="activity-feedback activity-error" role="alert">
-              <p>{error.message}</p>
-              {error.status !== 403 && error.status !== 401 && (
-                <button
-                  type="button"
-                  className="admin-secondary-action"
-                  onClick={() => setRetry((value) => value + 1)}
-                >
-                  Thử lại
-                </button>
+        )}
+        {!validation && !error && loading && (
+          <div className="activity-feedback" role="status">
+            Đang tải lịch sử hoạt động…
+          </div>
+        )}
+        {!validation &&
+          !error &&
+          !loading &&
+          result &&
+          (result.content.length ? (
+            <div
+              className="admin-table-scroll"
+              role="region"
+              aria-label="Bảng lịch sử hoạt động của tôi"
+              tabIndex={0}
+            >
+              <table className="admin-record-table audit-table activity-table">
+                <caption className="sr-only">Lịch sử hoạt động cá nhân</caption>
+                <thead>
+                  <tr>
+                    <SortableHeader label="Thời điểm" column="occurredAt" {...tableSort} />
+                    <SortableHeader label="Hành động" column="action" {...tableSort} />
+                    <SortableHeader label="Loại / mã đối tượng" column="target" {...tableSort} />
+                    <SortableHeader label="Thay đổi trạng thái" column="state" {...tableSort} />
+                    <SortableHeader label="Lý do ghi nhận" column="reason" {...tableSort} />
+                  </tr>
+                </thead>
+                <tbody>
+                  {tableSort.rows.map((item) => {
+                    const ActionIcon = actionIcons[item.action] ?? ClipboardCheck;
+                    return (
+                      <tr key={item.id}>
+                        <td>
+                          <time dateTime={item.occurredAt}>{formatTime(item.occurredAt)}</time>
+                        </td>
+                        <td>
+                          <StaffStatusBadge
+                            tone={actionTones[item.action] ?? "neutral"}
+                            className="activity-action"
+                          >
+                            <ActionIcon size={17} aria-hidden="true" />
+                            <span>{ACTIVITY_ACTIONS[item.action] ?? "Thao tác chưa xác định"}</span>
+                          </StaffStatusBadge>
+                        </td>
+                        <td>{target(item)}</td>
+                        <td>
+                          {(item.changes?.length
+                            ? item.changes
+                            : [{ field: "status", before: null, after: null }]
+                          ).map((change, index) => (
+                            <div className="activity-transition" key={`${change.field}-${index}`}>
+                              <span className="sr-only">Trạng thái trước: </span>
+                              {state(change.before, true, item.category)}
+                              <span className="activity-result">
+                                <ArrowRight size={14} aria-hidden="true" />
+                                <span className="sr-only">Trạng thái sau: </span>
+                                {state(change.after, false, item.category)}
+                              </span>
+                            </div>
+                          ))}
+                        </td>
+                        <td className="activity-reason">
+                          {item.reason ?? <span className="activity-missing">{missing}</span>}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="activity-feedback" role="status">
+              <strong>Không có hoạt động phù hợp</strong>
+              {result.totalElements > 0 && (
+                <p>Trang này nằm ngoài phạm vi kết quả. Chọn trang trước để tiếp tục.</p>
               )}
             </div>
-          )}
-          {!validation && !error && loading && (
-            <div className="activity-feedback" role="status">
-              Đang tải lịch sử hoạt động…
-            </div>
-          )}
-          {!validation &&
-            !error &&
-            !loading &&
-            result &&
-            (result.content.length ? (
-              <div
-                className="admin-table-scroll"
-                role="region"
-                aria-label="Bảng lịch sử hoạt động của tôi"
-                tabIndex={0}
+          ))}
+        {!validation && !error && !loading && showPagination && (
+          <nav className="activity-pagination" aria-label="Phân trang lịch sử hoạt động">
+            <span>
+              {result.totalElements.toLocaleString("vi-VN")} hoạt động · Trang {page + 1}
+              {result.totalPages ? ` / ${result.totalPages}` : ""}
+            </span>
+            <div>
+              <button
+                type="button"
+                disabled={result.first}
+                onClick={() => setPage((value) => value - 1)}
               >
-                <table className="admin-record-table audit-table activity-table">
-                  <caption className="sr-only">Lịch sử hoạt động cá nhân</caption>
-                  <thead>
-                    <tr>
-                      <SortableHeader label="Thời điểm" column="occurredAt" {...tableSort} />
-                      <SortableHeader label="Hành động" column="action" {...tableSort} />
-                      <SortableHeader label="Loại / mã đối tượng" column="target" {...tableSort} />
-                      <SortableHeader label="Thay đổi trạng thái" column="state" {...tableSort} />
-                      <SortableHeader label="Lý do ghi nhận" column="reason" {...tableSort} />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {tableSort.rows.map((item) => {
-                      const ActionIcon = actionIcons[item.action] ?? ClipboardCheck;
-                      return (
-                        <tr key={item.id}>
-                          <td>
-                            <time dateTime={item.occurredAt}>{formatTime(item.occurredAt)}</time>
-                          </td>
-                          <td>
-                            <StaffStatusBadge
-                              tone={actionTones[item.action] ?? "neutral"}
-                              className="activity-action"
-                            >
-                              <ActionIcon size={17} aria-hidden="true" />
-                              <span>
-                                {ACTIVITY_ACTIONS[item.action] ?? "Thao tác chưa xác định"}
-                              </span>
-                            </StaffStatusBadge>
-                          </td>
-                          <td>{target(item)}</td>
-                          <td>
-                            {(item.changes?.length
-                              ? item.changes
-                              : [{ field: "status", before: null, after: null }]
-                            ).map((change, index) => (
-                              <div className="activity-transition" key={`${change.field}-${index}`}>
-                                <span className="sr-only">Trạng thái trước: </span>
-                                {state(change.before, true, item.category)}
-                                <span className="activity-result">
-                                  <ArrowRight size={14} aria-hidden="true" />
-                                  <span className="sr-only">Trạng thái sau: </span>
-                                  {state(change.after, false, item.category)}
-                                </span>
-                              </div>
-                            ))}
-                          </td>
-                          <td className="activity-reason">
-                            {item.reason ?? <span className="activity-missing">{missing}</span>}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="activity-feedback" role="status">
-                <strong>Không có hoạt động phù hợp</strong>
-                {result.totalElements > 0 && (
-                  <p>Trang này nằm ngoài phạm vi kết quả. Chọn trang trước để tiếp tục.</p>
-                )}
-              </div>
-            ))}
-          {!validation && !error && !loading && showPagination && (
-            <nav className="activity-pagination" aria-label="Phân trang lịch sử hoạt động">
-              <span>
-                {result.totalElements.toLocaleString("vi-VN")} hoạt động · Trang {page + 1}
-                {result.totalPages ? ` / ${result.totalPages}` : ""}
-              </span>
-              <div>
-                <button
-                  type="button"
-                  disabled={result.first}
-                  onClick={() => setPage((value) => value - 1)}
-                >
-                  Trang trước
-                </button>
-                <button
-                  type="button"
-                  disabled={result.last}
-                  onClick={() => setPage((value) => value + 1)}
-                >
-                  Trang sau
-                </button>
-              </div>
-            </nav>
-          )}
-        </section>
-      )}
+                Trang trước
+              </button>
+              <button
+                type="button"
+                disabled={result.last}
+                onClick={() => setPage((value) => value + 1)}
+              >
+                Trang sau
+              </button>
+            </div>
+          </nav>
+        )}
+      </section>
     </AdminShell>
   );
 }

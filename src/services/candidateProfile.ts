@@ -25,6 +25,7 @@ export interface CandidateProfile {
   fullName: string;
   email?: string;
   avatarUrl: string | null;
+  about: string | null;
   phoneNumber: string | null;
   skills: string[];
   experience: ExperienceEntry[];
@@ -39,6 +40,7 @@ export interface UpdateCandidateProfileInput {
   lastName: string;
   phoneNumber?: string | null;
   avatarUrl?: string | null;
+  about?: string | null;
   skills?: string[];
   experience?: ExperienceEntry[];
   education?: EducationEntry[];
@@ -97,6 +99,7 @@ export function parseCandidateProfile(value: unknown): CandidateProfile {
     fullName: profile.fullName,
     email: profile.email,
     avatarUrl: profile.avatarUrl ?? null,
+    about: typeof profile.about === "string" ? profile.about : null,
     phoneNumber: profile.phoneNumber ?? null,
     skills: Array.isArray(profile.skills) ? profile.skills.map(String) : [],
     experience: Array.isArray(profile.experience) ? profile.experience.map(mapExperience) : [],
@@ -120,6 +123,7 @@ export async function updateCandidateProfile(
   };
   if (input.phoneNumber !== undefined) body.phoneNumber = input.phoneNumber?.trim() || null;
   if (input.avatarUrl !== undefined) body.avatarUrl = input.avatarUrl;
+  if (input.about !== undefined) body.about = input.about;
   if (input.skills !== undefined) body.skills = input.skills;
   if (input.experience !== undefined) body.experience = input.experience;
   if (input.education !== undefined) body.education = input.education;

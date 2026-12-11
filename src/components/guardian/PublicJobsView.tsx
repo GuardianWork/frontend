@@ -1,4 +1,5 @@
 import { getPublicJobDetail } from "@/services/publicJobs";
+import { ReportJobDialog } from "@/components/candidate/ReportJobDialog";
 import { JobDescription } from "@/components/recruiter/JobDescription";
 import { PublicJobDescription } from "./PublicJobDescription";
 import type { PublicJobAnalysis } from "@/services/publicJobs";
@@ -10,11 +11,14 @@ import {
   ArrowLeft,
   ArrowRight,
   Banknote,
+  Bookmark,
+  BookmarkCheck,
   BriefcaseBusiness,
   ChevronDown,
   Building2,
   CalendarClock,
   CheckCircle2,
+  Loader2,
   MapPin,
   Search,
   SearchX,
@@ -25,7 +29,7 @@ import {
 import { useMemo } from "react";
 import * as SliderPrimitive from "@radix-ui/react-slider";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/services/api";
 import { Header } from "./Header";
 import { JobDetailSkeleton, JobListSkeleton } from "./JobSkeletons";
@@ -43,6 +47,8 @@ import { badgeLabel, isSampleListing, type JobItem } from "@/lib/job-listings";
 import { companyRoleLabel, selfCompanyMembership } from "@/lib/self-company-apply";
 import { getPaginationItems, paginateItems } from "@/lib/pagination";
 import { findApplicationForJob } from "@/services/candidateApplications";
+import { isJobSaved, saveJob, unsaveJob } from "@/services/savedJobs";
+import { recordRecentlyViewed } from "@/services/recentlyViewed";
 import type { AuthUser } from "@/services/auth";
 import {
   EXPERIENCE_BANDS,
@@ -898,6 +904,42 @@ function JobDetail({
   const checkingApplied = signedIn && appliedQuery.isPending;
   const similar = embedded ? [] : similarJobs(jobs, job);
   const applyHref = `/can/jobs/apply?job=${encodeURIComponent(job.id)}`;
+  const reportNextHref = `${jobsPath}?job=${encodeURIComponent(job.id)}`;
+  const client = useQueryClient();
+  // Sample listings are editorial previews and never enter a candidate's
+  // server-side collections.
+  const realJob = !isSampleListing(job);
+  const savedQuery = useQuery({
+    queryKey: ["candidate-saved-job", viewer?.id ?? "anonymous", job.id],
+    queryFn: ({ signal }) => isJobSaved(job.id, signal),
+    enabled: signedIn && realJob,
+    staleTime: 30_000,
+    retry: false,
+    refetchOnWindowFocus: "always",
+  });
+  const saved = savedQuery.data === true;
+  const toggleSave = useMutation({
+    mutationFn: async () => {
+      if (saved) await unsaveJob(job.id);
+      else await saveJob(job.id);
+    },
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["candidate-saved-job"] });
+      void client.invalidateQueries({ queryKey: ["candidate-saved-jobs"] });
+      void client.invalidateQueries({ queryKey: ["candidate-saved-jobs-count"] });
+    },
+  });
+
+  // Opening a real posting is the candidate's only signal that it was viewed.
+  useEffect(() => {
+    if (!signedIn || !realJob) return;
+    void recordRecentlyViewed(job.id)
+      .then(() => {
+        void client.invalidateQueries({ queryKey: ["candidate-recently-viewed-count"] });
+        void client.invalidateQueries({ queryKey: ["candidate-recent-jobs"] });
+      })
+      .catch(() => {});
+  }, [signedIn, realJob, job.id, client]);
 
   return (
     <article
@@ -989,15 +1031,43 @@ function JobDetail({
 
         <aside className="career-detail__aside">
           <div className="career-apply-card">
-            <h2>
-              {membership && !hasApplied
-                ? en
-                  ? "Posted by your company"
-                  : "Tin do công ty bạn đăng"
-                : en
-                  ? "Apply for this role"
-                  : "Ứng tuyển vị trí này"}
-            </h2>
+            <div className="career-apply-card__head">
+              <h2>
+                {membership && !hasApplied
+                  ? en
+                    ? "Posted by your company"
+                    : "Tin do công ty bạn đăng"
+                  : en
+                    ? "Apply for this role"
+                    : "Ứng tuyển vị trí này"}
+              </h2>
+              {signedIn && realJob ? (
+                <button
+                  type="button"
+                  className="career-save-button"
+                  aria-pressed={saved}
+                  data-saved={saved || undefined}
+                  disabled={savedQuery.isFetching || toggleSave.isPending}
+                  onClick={() => toggleSave.mutate()}
+                >
+                  {toggleSave.isPending ? (
+                    <Loader2 size={15} className="career-save-button__spinner" aria-hidden="true" />
+                  ) : saved ? (
+                    <BookmarkCheck size={16} aria-hidden="true" />
+                  ) : (
+                    <Bookmark size={16} aria-hidden="true" />
+                  )}
+                  {saved ? (en ? "Saved" : "Đã lưu") : en ? "Save job" : "Lưu tin"}
+                </button>
+              ) : null}
+            </div>
+            {toggleSave.isError ? (
+              <p className="career-save-error" role="alert">
+                {en
+                  ? "We could not update your saved jobs. Please try again."
+                  : "Không cập nhật được danh sách đã lưu. Vui lòng thử lại."}
+              </p>
+            ) : null}
             {hasApplied ? (
               <>
                 <p>Hồ sơ của bạn đã được gửi tới nhà tuyển dụng cho vị trí này.</p>
@@ -1060,6 +1130,12 @@ function JobDetail({
                   : "Nộp hồ sơ chỉ dành cho ứng viên đã đăng nhập."}
               </p>
             )}
+            <ReportJobDialog
+              jobId={job.id}
+              jobTitle={job.title}
+              signedIn={signedIn}
+              nextHref={reportNextHref}
+            />
           </div>
 
           <div className="career-facts">

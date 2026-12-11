@@ -5,6 +5,7 @@ export const ACTIVITY_CATEGORIES = {
   ACCOUNT_MANAGEMENT: "Quản lý tài khoản",
   JOB_MODERATION: "Kiểm duyệt tin tuyển dụng",
   COMPANY_VERIFICATION: "Xác minh doanh nghiệp",
+  REPORT_MANAGEMENT: "Xử lý báo cáo vi phạm",
 } as const;
 export type ActivityCategory = keyof typeof ACTIVITY_CATEGORIES;
 export const ACTIVITY_ACTIONS = {
@@ -15,23 +16,29 @@ export const ACTIVITY_ACTIONS = {
   APPROVE_COMPANY: "Đã xác minh công ty",
   REJECT_COMPANY: "Đã từ chối xác minh công ty",
   REVIEW_COMPANY: "Đã xét duyệt công ty (chưa rõ kết quả)",
+  REVIEW_REPORT: "Đã chuyển báo cáo sang đang xem xét",
+  RESOLVE_REPORT: "Đã đánh dấu báo cáo đã xử lý",
+  REJECT_REPORT: "Đã từ chối báo cáo vi phạm",
 } as const;
 export type ActivityAction = keyof typeof ACTIVITY_ACTIONS;
 export const ACTIONS_BY_CATEGORY: Record<ActivityCategory, ActivityAction[]> = {
   ACCOUNT_MANAGEMENT: ["BAN_ACCOUNT", "UNBAN_ACCOUNT"],
   JOB_MODERATION: ["APPROVE_JOB_REVISION", "REJECT_JOB_REVISION"],
   COMPANY_VERIFICATION: ["APPROVE_COMPANY", "REJECT_COMPANY", "REVIEW_COMPANY"],
+  REPORT_MANAGEMENT: ["REVIEW_REPORT", "RESOLVE_REPORT", "REJECT_REPORT"],
 };
 export const ACTIVITY_TARGETS = {
   USER: "Người dùng",
   COMPANY: "Doanh nghiệp",
   JOB_POSTING: "Tin tuyển dụng",
+  REPORT: "Báo cáo vi phạm",
 } as const;
 export type ActivityTarget = keyof typeof ACTIVITY_TARGETS;
 export const TARGETS_BY_CATEGORY: Record<ActivityCategory, ActivityTarget[]> = {
   ACCOUNT_MANAGEMENT: ["USER", "COMPANY"],
   JOB_MODERATION: ["JOB_POSTING"],
   COMPANY_VERIFICATION: ["COMPANY"],
+  REPORT_MANAGEMENT: ["REPORT"],
 };
 
 export interface StaffActivity {

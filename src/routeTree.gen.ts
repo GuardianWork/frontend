@@ -47,6 +47,8 @@ import { Route as CanCvsRouteImport } from './routes/can/cvs'
 import { Route as CanJobsRouteImport } from './routes/can/jobs'
 import { Route as CanNotificationsRouteImport } from './routes/can/notifications'
 import { Route as CanProfileRouteImport } from './routes/can/profile'
+import { Route as CanRecentRouteImport } from './routes/can/recent'
+import { Route as CanSavedRouteImport } from './routes/can/saved'
 import { Route as CompaniesIndexRouteImport } from './routes/companies.index'
 import { Route as CompaniesCompanyIdRouteImport } from './routes/companies.$companyId'
 import { Route as RecIndexRouteImport } from './routes/rec/index'
@@ -269,6 +271,16 @@ const CanProfileRoute = CanProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => CanRoute,
 } as any)
+const CanRecentRoute = CanRecentRouteImport.update({
+  id: '/recent',
+  path: '/recent',
+  getParentRoute: () => CanRoute,
+} as any)
+const CanSavedRoute = CanSavedRouteImport.update({
+  id: '/saved',
+  path: '/saved',
+  getParentRoute: () => CanRoute,
+} as any)
 const CompaniesIndexRoute = CompaniesIndexRouteImport.update({
   id: '/companies/',
   path: '/companies/',
@@ -465,6 +477,8 @@ export interface FileRoutesByFullPath {
   '/can/jobs': typeof CanJobsRoute
   '/can/notifications': typeof CanNotificationsRoute
   '/can/profile': typeof CanProfileRoute
+  '/can/recent': typeof CanRecentRoute
+  '/can/saved': typeof CanSavedRoute
   '/companies/$companyId': typeof CompaniesCompanyIdRoute
   '/rec/account': typeof RecAccountRoute
   '/rec/applications': typeof RecApplicationsRoute
@@ -534,6 +548,8 @@ export interface FileRoutesByTo {
   '/can/jobs': typeof CanJobsRoute
   '/can/notifications': typeof CanNotificationsRoute
   '/can/profile': typeof CanProfileRoute
+  '/can/recent': typeof CanRecentRoute
+  '/can/saved': typeof CanSavedRoute
   '/companies/$companyId': typeof CompaniesCompanyIdRoute
   '/rec/account': typeof RecAccountRoute
   '/rec/applications': typeof RecApplicationsRoute
@@ -606,6 +622,8 @@ export interface FileRoutesById {
   '/can/jobs': typeof CanJobsRoute
   '/can/notifications': typeof CanNotificationsRoute
   '/can/profile': typeof CanProfileRoute
+  '/can/recent': typeof CanRecentRoute
+  '/can/saved': typeof CanSavedRoute
   '/companies/$companyId': typeof CompaniesCompanyIdRoute
   '/rec/account': typeof RecAccountRoute
   '/rec/applications': typeof RecApplicationsRoute
@@ -679,6 +697,8 @@ export interface FileRouteTypes {
     | '/can/jobs'
     | '/can/notifications'
     | '/can/profile'
+    | '/can/recent'
+    | '/can/saved'
     | '/companies/$companyId'
     | '/rec/account'
     | '/rec/applications'
@@ -748,6 +768,8 @@ export interface FileRouteTypes {
     | '/can/jobs'
     | '/can/notifications'
     | '/can/profile'
+    | '/can/recent'
+    | '/can/saved'
     | '/companies/$companyId'
     | '/rec/account'
     | '/rec/applications'
@@ -819,6 +841,8 @@ export interface FileRouteTypes {
     | '/can/jobs'
     | '/can/notifications'
     | '/can/profile'
+    | '/can/recent'
+    | '/can/saved'
     | '/companies/$companyId'
     | '/rec/account'
     | '/rec/applications'
@@ -1171,6 +1195,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CanProfileRouteImport
       parentRoute: typeof CanRoute
     }
+    '/can/recent': {
+      id: '/can/recent'
+      path: '/recent'
+      fullPath: '/can/recent'
+      preLoaderRoute: typeof CanRecentRouteImport
+      parentRoute: typeof CanRoute
+    }
+    '/can/saved': {
+      id: '/can/saved'
+      path: '/saved'
+      fullPath: '/can/saved'
+      preLoaderRoute: typeof CanSavedRouteImport
+      parentRoute: typeof CanRoute
+    }
     '/companies/': {
       id: '/companies/'
       path: '/companies'
@@ -1400,6 +1438,8 @@ interface CanRouteChildren {
   CanJobsRoute: typeof CanJobsRoute
   CanNotificationsRoute: typeof CanNotificationsRoute
   CanProfileRoute: typeof CanProfileRoute
+  CanRecentRoute: typeof CanRecentRoute
+  CanSavedRoute: typeof CanSavedRoute
   CanIndexRoute: typeof CanIndexRoute
   CanCompaniesCompanyIdRoute: typeof CanCompaniesCompanyIdRoute
   CanJobsApplyRoute: typeof CanJobsApplyRoute
@@ -1415,6 +1455,8 @@ const CanRouteChildren: CanRouteChildren = {
   CanJobsRoute: CanJobsRoute,
   CanNotificationsRoute: CanNotificationsRoute,
   CanProfileRoute: CanProfileRoute,
+  CanRecentRoute: CanRecentRoute,
+  CanSavedRoute: CanSavedRoute,
   CanIndexRoute: CanIndexRoute,
   CanCompaniesCompanyIdRoute: CanCompaniesCompanyIdRoute,
   CanJobsApplyRoute: CanJobsApplyRoute,

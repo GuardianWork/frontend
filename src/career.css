@@ -3287,6 +3287,81 @@ body {
   flex-shrink: 0;
   margin-top: 1px;
 }
+.career-apply-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.career-save-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--color-rule-2);
+  border-radius: 999px;
+  color: var(--color-ink-2);
+  background: var(--color-paper);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 160ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+.career-save-button:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent-deep);
+}
+.career-save-button[data-saved] {
+  border-color: color-mix(in srgb, var(--color-accent) 40%, var(--color-rule));
+  color: var(--color-accent-deep);
+}
+.career-save-button:disabled {
+  opacity: 0.65;
+  cursor: progress;
+}
+.career-save-button__spinner {
+  animation: career-save-spin 900ms linear infinite;
+}
+@keyframes career-save-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.career-save-error {
+  color: var(--color-attention);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.career-report-link {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 14px;
+  color: var(--color-ink-3);
+  font-size: 13px;
+}
+.career-report-link svg {
+  flex-shrink: 0;
+}
+.career-report-link a,
+.career-report-link button {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.career-report-link a:hover,
+.career-report-link button:hover {
+  color: var(--color-ink);
+}
 .career-facts {
   padding: 22px;
   border: 1px solid var(--color-rule);
@@ -5207,4 +5282,408 @@ div.company-featured__tooltip[data-state="delayed-open"] {
     white-space: normal;
     text-align: right;
   }
+}
+
+/* Candidate reviews: ratings read as a quiet scorecard, not a marketing badge.
+   Filled stars use the ink accent; empty stars stay on the rule tone. */
+.company-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--color-rule-2);
+}
+.company-stars .is-on {
+  color: var(--color-accent-deep);
+}
+.company-review-summary {
+  display: grid;
+  grid-template-columns: minmax(180px, 220px) minmax(0, 1fr);
+  gap: 32px;
+  margin-bottom: 20px;
+  padding: 22px 24px;
+  border: 1px solid var(--color-rule);
+  border-radius: 16px;
+  background: var(--color-paper);
+}
+.company-review-summary__score {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.company-review-summary__score > strong {
+  color: var(--color-ink);
+  font-size: 52px;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.company-review-summary__score > span:last-child {
+  color: var(--color-ink-3);
+  font-size: 13px;
+}
+.company-review-bars {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+.company-review-bars > div {
+  display: grid;
+  grid-template-columns: minmax(110px, 150px) minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+}
+.company-review-bars dt {
+  color: var(--color-ink-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.company-review-bars dd {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+}
+.company-review-bars__track {
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-paper-3);
+}
+.company-review-bars__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-accent-deep);
+}
+.company-review-bars dd strong {
+  min-width: 2.5ch;
+  color: var(--color-ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.company-reviews-state {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 16px 18px;
+  border: 1px solid var(--color-rule);
+  border-radius: 12px;
+  color: var(--color-ink-2);
+  background: var(--color-paper-2);
+  font-size: 14px;
+}
+.company-reviews-state p {
+  margin: 0;
+}
+.company-reviews-state .career-button {
+  margin-left: auto;
+}
+.company-review-spinner {
+  animation: company-review-spin 900ms linear infinite;
+}
+@keyframes company-review-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.company-review-form {
+  display: grid;
+  gap: 16px;
+  margin: 20px 0 8px;
+  padding: 20px 22px;
+  border: 1px solid var(--color-rule);
+  border-radius: 16px;
+  background: var(--color-paper-2);
+}
+.company-review-form .company-block__head {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin-bottom: 0;
+}
+.company-review-form .company-block__head p {
+  max-width: 62ch;
+  text-align: left;
+}
+.company-review-form h3 {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: 18px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+.company-review-form__ratings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 28px;
+}
+.company-rating {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.company-rating legend {
+  margin-bottom: 6px;
+  color: var(--color-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+.company-rating__stars {
+  display: flex;
+  gap: 2px;
+}
+.company-rating__star {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 4px;
+  color: var(--color-rule-2);
+  cursor: pointer;
+  transition:
+    color 140ms ease,
+    transform 140ms ease;
+}
+.company-rating__star[data-on] {
+  color: var(--color-accent-deep);
+}
+.company-rating__star:hover {
+  transform: scale(1.08);
+}
+.company-rating__star:focus-within {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.company-rating:disabled .company-rating__star {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+.company-review-form__comment {
+  display: grid;
+  gap: 6px;
+}
+.company-review-form__comment > span:first-child {
+  color: var(--color-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+.company-review-form__comment textarea {
+  min-height: 112px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-rule);
+  border-radius: 8px;
+  color: var(--color-ink);
+  background: var(--color-paper);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.6;
+  resize: vertical;
+}
+.company-review-form__comment textarea:focus-visible {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 14%, transparent);
+  outline: 0;
+}
+.company-review-form__count {
+  justify-self: end;
+  color: var(--color-ink-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.company-review-form__error {
+  margin: 0;
+  color: var(--color-attention);
+  font-size: 13px;
+  font-weight: 600;
+}
+.company-review-form__success {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: var(--color-ink);
+  background: var(--color-accent-subtle);
+  font-size: 13px;
+  font-weight: 600;
+}
+.company-review-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.company-review-form__actions .career-button {
+  width: auto;
+}
+.company-review-own {
+  margin: 20px 0 8px;
+}
+.company-review-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.company-review-card {
+  display: grid;
+  gap: 10px;
+  padding: 18px 20px;
+  border: 1px solid var(--color-rule);
+  border-radius: 12px;
+  background: var(--color-paper);
+}
+.company-review-card[data-own] {
+  border-color: color-mix(in srgb, var(--color-accent) 28%, var(--color-rule));
+  background: var(--color-accent-subtle);
+}
+.company-review-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.company-review-card__head strong {
+  color: var(--color-ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+.company-review-card__byline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.company-review-card__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border: 1px solid var(--color-rule);
+  border-radius: 999px;
+  color: var(--color-ink-2);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+  cursor: help;
+}
+.company-review-card__badge:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.company-review-card__badge-hint {
+  opacity: 0.55;
+}
+div.company-review-card__badge-tip {
+  max-width: 240px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.company-review-card__head p {
+  margin: 2px 0 0;
+  color: var(--color-ink-3);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.company-review-card__score {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.company-review-card__score > strong {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.company-review-card__comment {
+  max-width: 72ch;
+  margin: 0;
+  color: var(--color-ink-2);
+  font-size: 14px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.company-review-card__comment--empty {
+  color: var(--color-ink-3);
+  font-style: italic;
+}
+.company-review-card__criteria {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-ink-3);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.company-review-card__criteria li {
+  display: inline-flex;
+  gap: 5px;
+}
+.company-review-card__criteria strong {
+  color: var(--color-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.company-review-card__actions {
+  padding-top: 10px;
+  border-top: 1px solid var(--color-rule);
+}
+.company-review-card__actions .career-text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.company-review-list-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 24px 0 12px;
+}
+.company-review-list-head h3 {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: 18px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+.company-review-list-head span {
+  color: var(--color-ink-3);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.company-review-cta {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 20px 0 8px;
+  padding: 18px 20px;
+  border: 1px solid var(--color-rule);
+  border-radius: 12px;
+  background: var(--color-paper-2);
+}
+.company-review-cta > svg {
+  flex-shrink: 0;
+  color: var(--color-ink-2);
+}
+.company-review-cta h3 {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+.company-review-cta p {
+  margin: 2px 0 0;
+  color: var(--color-ink-2);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.company-review-cta .career-button {
+  margin-left: auto;
+  flex-shrink: 0;
 }

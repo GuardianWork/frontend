@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { useAuthUser } from "@/hooks/useAuthUser";
 import {
   JobIcon,
@@ -5,7 +6,9 @@ import {
   CandidateProfileIcon,
   ArrowRightIcon,
 } from "@/components/icons";
-import { useCandidate } from "@/context/CandidateContext";
+import { listCandidateCvs } from "@/services/candidateCv";
+import { listApplicationPage } from "@/services/candidateApplications";
+import { getSavedJobCount } from "@/services/savedJobs";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AdminShell, Icon } from "@/components/AdminShell";
 
@@ -25,7 +28,35 @@ export const Route = createFileRoute("/can/")({
 
 function CandidateIndexPage() {
   const user = useAuthUser();
-  const { cvs, appliedJobs, savedJobs } = useCandidate();
+  const enabled = Boolean(user);
+  const cvsQuery = useQuery({
+    queryKey: ["candidate-cvs"],
+    queryFn: () => listCandidateCvs(),
+    enabled,
+    retry: false,
+    staleTime: 30_000,
+  });
+  const appliedQuery = useQuery({
+    queryKey: ["candidate-application-total"],
+    queryFn: ({ signal }) => listApplicationPage({ size: 1, signal }),
+    enabled,
+    retry: false,
+    staleTime: 30_000,
+  });
+  const savedQuery = useQuery({
+    queryKey: ["candidate-saved-jobs-count"],
+    queryFn: ({ signal }) => getSavedJobCount(signal),
+    enabled,
+    retry: false,
+    staleTime: 30_000,
+  });
+
+  const stats = [
+    ["CV đã tải lên", cvsQuery.data?.length],
+    ["Đơn đã ứng tuyển", appliedQuery.data?.totalElements],
+    ["Việc đã lưu", savedQuery.data],
+  ] as const;
+
   return (
     <AdminShell title="Candidate Portal" role="candidate">
       {/* Header */}
@@ -53,20 +84,23 @@ function CandidateIndexPage() {
       </div>
 
       <div className="workspace-summary" aria-label="Hồ sơ và hoạt động">
-        {[
-          ["CV trong phiên xem", cvs.length],
-          ["Đã ứng tuyển trên thiết bị", appliedJobs.length],
-          ["Việc đã lưu trong phiên", savedJobs.length],
-        ].map(([label, value]) => (
+        {stats.map(([label, value]) => (
           <div className="workspace-summary__item" key={label}>
             <span>{label}</span>
-            <p className="text-2xl">{value}</p>
+            <p className="text-2xl">{value ?? "–"}</p>
           </div>
         ))}
       </div>
       <p className="workspace-inline-note">
-        CV và thông tin hồ sơ mở rộng hiện lưu trong phiên xem. Thông tin liên hệ sử dụng dịch vụ hồ
-        sơ riêng.
+        Số liệu được cập nhật từ tài khoản của bạn.{" "}
+        <Link to="/can/applied" className="font-semibold underline underline-offset-2">
+          Xem đơn ứng tuyển
+        </Link>{" "}
+        hoặc{" "}
+        <Link to="/can/saved" className="font-semibold underline underline-offset-2">
+          việc đã lưu
+        </Link>
+        .
       </p>
       {/* Working destinations */}
       <div className="workspace-shortcuts mb-8">
@@ -93,8 +127,7 @@ function CandidateIndexPage() {
             </div>
             <h3 className="font-bold text-lg text-charcoal-text mb-2">AI Legal Copilot</h3>
             <p className="text-sm text-charcoal-83 leading-relaxed mb-4">
-              Đọc câu hỏi và câu trả lời tham khảo về lao động. Nội dung hiện là bản minh họa soạn
-              sẵn.
+              Đặt câu hỏi về luật lao động và nhận câu trả lời tham khảo kèm trích dẫn nguồn.
             </p>
           </div>
           <div className="text-sm font-bold text-primary flex items-center gap-1 group-hover:underline">

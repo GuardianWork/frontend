@@ -452,6 +452,7 @@ export function createMockApiServer() {
     fullName: "Nguyễn Văn An",
     avatarUrl: "https://api.dicebear.com/7.x/notionists/svg?seed=Nguyen Van An (Alex)",
     phoneNumber: "+84987654321",
+    about: "Kỹ sư hệ thống với 6 năm kinh nghiệm xây dựng nền tảng tuyển dụng.",
     skills: seededSkills,
     experience: seededExperience,
     education: seededEducation,
@@ -560,6 +561,316 @@ export function createMockApiServer() {
   }
   const accessTokens = new Map();
   const refreshTokens = new Map();
+
+  /**
+   * Candidate job collections. Rows keep only the posting reference, so a
+   * posting the candidate saved and that later left the catalogue stays as an
+   * unavailable row instead of a snapshot.
+   */
+  const savedJobRows = new Map([
+    [
+      1,
+      [
+        { jobId: 9003, savedAt: "2026-12-04T08:20:00Z" },
+        { jobId: 9001, savedAt: "2026-12-02T03:05:00Z" },
+        { jobId: 99999, savedAt: "2026-11-28T10:40:00Z" },
+      ],
+    ],
+  ]);
+  const recentlyViewedRows = new Map([
+    [
+      1,
+      [
+        { jobId: 9001, viewedAt: "2026-12-06T01:15:00Z" },
+        { jobId: 9002, viewedAt: "2026-12-05T09:45:00Z" },
+        { jobId: 9003, viewedAt: "2026-12-04T08:20:00Z" },
+        { jobId: 9008, viewedAt: "2026-12-01T14:10:00Z" },
+        { jobId: 99998, viewedAt: "2026-11-25T09:00:00Z" },
+      ],
+    ],
+  ]);
+  /** Candidate-submitted reports, shared by the candidate form and the Staff inbox. */
+  let nextReportId = 1042;
+  const staffReports = [
+    {
+      id: 1041,
+      reporterId: 1,
+      targetType: "JOB",
+      targetId: "9001",
+      status: "OPEN",
+      complaint:
+        "Lý do: Lừa đảo hoặc thu phí ứng viên\n\nNhà tuyển dụng yêu cầu đặt cọc 2.000.000đ trước khi phỏng vấn.",
+      processingOutcome: null,
+      createdAt: "2026-12-06T02:15:00Z",
+      evidence: [
+        {
+          id: "5d1c2a7e-8f3b-4a11-9c62-2f0e7b9d4a10",
+          filename: "bien-lai-dat-coc.pdf",
+          contentType: "application/pdf",
+          sizeBytes: 24576,
+          available: true,
+          content: "%PDF-1.4\nMock report evidence\n%%EOF",
+        },
+      ],
+    },
+    {
+      id: 1039,
+      reporterId: 2,
+      targetType: "JOB",
+      targetId: "9008",
+      status: "IN_REVIEW",
+      complaint:
+        "Lý do: Thông tin sai sự thật\n\nMức lương trong tin khác với mức trao đổi khi phỏng vấn.",
+      processingOutcome: null,
+      createdAt: "2026-12-05T08:40:00Z",
+      evidence: [],
+    },
+    {
+      id: 1036,
+      reporterId: 1,
+      targetType: "COMPANY",
+      targetId: "203",
+      status: "RESOLVED",
+      complaint:
+        "Lý do: Thông tin sai sự thật\n\nĐịa điểm làm việc trong tin không đúng với văn phòng thực tế.",
+      processingOutcome: "Đã liên hệ công ty và yêu cầu chỉnh sửa thông tin tuyển dụng.",
+      createdAt: "2026-12-03T10:05:00Z",
+      evidence: [],
+    },
+    {
+      id: 1030,
+      reporterId: 3,
+      targetType: "COMPANY",
+      targetId: "201",
+      status: "REJECTED",
+      complaint: "Lý do: Khác\n\nKhông hài lòng với quy trình tuyển dụng.",
+      processingOutcome: "Báo cáo không đủ căn cứ để xử lý.",
+      createdAt: "2026-11-29T04:20:00Z",
+      evidence: [],
+    },
+  ];
+  function reportTarget(type, id) {
+    if (type === "JOB") {
+      const job = publicJobs.find((entry) => entry.id === Number(id));
+      return job
+        ? { targetLabel: job.content?.title ?? null, targetAvailable: true }
+        : { targetLabel: null, targetAvailable: false };
+    }
+    if (type === "COMPANY") {
+      const company = publicJobCompanies.find((entry) => entry.id === Number(id));
+      return company
+        ? { targetLabel: company.name, targetAvailable: true }
+        : { targetLabel: null, targetAvailable: false };
+    }
+    if (type === "CANDIDATE") {
+      const profile = [...candidateProfiles.values()].find((entry) => entry.id === id);
+      const target = profile && users.find((entry) => entry.id === profile.userId);
+      return target
+        ? {
+            targetLabel: `${target.lastName} ${target.firstName}`.trim(),
+            targetAvailable: Boolean(profile.isPublic),
+          }
+        : { targetLabel: null, targetAvailable: false };
+    }
+    return { targetLabel: null, targetAvailable: false };
+  }
+  function reportSummary(report) {
+    return {
+      id: report.id,
+      targetType: report.targetType,
+      targetId: report.targetId,
+      status: report.status,
+      createdAt: report.createdAt,
+      complaint: report.complaint,
+      ...reportTarget(report.targetType, report.targetId),
+    };
+  }
+  function reportDetail(report) {
+    const reporter = users.find((entry) => entry.id === report.reporterId);
+    return {
+      ...reportSummary(report),
+      reporter: reporter
+        ? { userId: reporter.id, displayName: `${reporter.lastName} ${reporter.firstName}`.trim() }
+        : null,
+      processingOutcome: report.processingOutcome ?? null,
+      evidence: (report.evidence ?? []).map(({ content: _content, ...meta }) => meta),
+    };
+  }
+  /** Staff job-approval queue. Mirrors the revision shape the admin queue parses. */
+  const staffJobRevisionContent = (title) => ({
+    title,
+    description:
+      "Điều hành vận hành hằng ngày, phối hợp với các bộ phận liên quan và báo cáo kết quả theo tuần.",
+    location: "TP. Hồ Chí Minh",
+    employmentType: "FULL_TIME",
+    workArrangement: "ONSITE",
+    deadline: "2027-01-31T17:00:00Z",
+    headcount: 2,
+    compensation: {
+      disclosed: true,
+      minimum: 18000000,
+      maximum: 26000000,
+      currency: "VND",
+      payPeriod: "MONTH",
+    },
+    screeningQuestions: [
+      {
+        key: "experience",
+        type: "SHORT_TEXT",
+        prompt: "Kinh nghiệm liên quan của bạn?",
+        required: true,
+      },
+    ],
+  });
+  const staffJobRevisions = [
+    {
+      id: 91,
+      revisionNumber: 2,
+      state: "PENDING_REVIEW",
+      jobId: 9001,
+      companyId: 201,
+      companyName: "Công ty TNHH Vận tải & Kho lạnh Việt Thành",
+      title: "Chuyên viên điều phối kho lạnh",
+      submittedAt: "2026-12-01T08:00:00Z",
+    },
+    {
+      id: 92,
+      revisionNumber: 1,
+      state: "PENDING_REVIEW",
+      jobId: 9002,
+      companyId: 201,
+      companyName: "Công ty TNHH Vận tải & Kho lạnh Việt Thành",
+      title: "Nhân viên vận hành xe tải lạnh",
+      submittedAt: "2026-12-02T08:00:00Z",
+    },
+    {
+      id: 93,
+      revisionNumber: 3,
+      state: "PENDING_REVIEW",
+      jobId: 9003,
+      companyId: 203,
+      companyName: "Công ty CP Công nghệ Bản Việt",
+      title: "Kỹ sư kiểm thử tự động",
+      submittedAt: "2026-12-03T08:00:00Z",
+    },
+    {
+      id: 94,
+      revisionNumber: 1,
+      state: "PENDING_REVIEW",
+      jobId: 9004,
+      companyId: 203,
+      companyName: "Công ty CP Công nghệ Bản Việt",
+      title: "Thực tập sinh bộ phận chất lượng",
+      submittedAt: "2026-12-04T08:00:00Z",
+    },
+    {
+      id: 90,
+      revisionNumber: 1,
+      state: "APPROVED",
+      jobId: 9005,
+      companyId: 202,
+      companyName: "Meadow Food & Beverage JSC",
+      title: "Nhân viên QC thực phẩm",
+      submittedAt: "2026-11-20T08:00:00Z",
+    },
+    {
+      id: 89,
+      revisionNumber: 1,
+      state: "REJECTED",
+      jobId: 9006,
+      companyId: 202,
+      companyName: "Meadow Food & Beverage JSC",
+      title: "Nhân viên kho",
+      submittedAt: "2026-11-18T08:00:00Z",
+    },
+  ].map((row) => ({
+    ...row,
+    jobVersion: 5,
+    revisionVersion: 7,
+    content: staffJobRevisionContent(row.title),
+    submitterUserId: 2,
+    reviewerUserId: row.state === "PENDING_REVIEW" ? null : 4,
+    decidedAt: row.state === "PENDING_REVIEW" ? null : "2026-11-22T08:00:00Z",
+    rejectionReason: row.state === "REJECTED" ? "Thiếu mô tả công việc cụ thể." : null,
+    withdrawerUserId: null,
+    withdrawnAt: null,
+    companyVerified: true,
+    companySuspended: false,
+    needsReassignment: false,
+    approvalEligible: row.state === "PENDING_REVIEW",
+    validationIssues: [],
+  }));
+  const staffJobPage = (rows, url) => {
+    const page = Math.max(0, Number(url.searchParams.get("page")) || 0);
+    const size = Math.min(20, Math.max(1, Number(url.searchParams.get("size")) || 20));
+    const totalElements = rows.length;
+    const totalPages = Math.max(1, Math.ceil(totalElements / size));
+    return {
+      content: rows.slice(page * size, (page + 1) * size),
+      pageNumber: page,
+      pageSize: size,
+      totalElements,
+      totalPages,
+      first: page === 0,
+      last: page + 1 >= totalPages,
+    };
+  };
+  /** Reviews live in memory; the demo candidate already reviewed Bản Việt (203). */
+  const companyReviewRows = [
+    {
+      id: 1,
+      companyId: 203,
+      candidateId: 1,
+      verifiedEmployment: true,
+      environmentRating: 4,
+      compensationRating: 5,
+      advancementRating: 4,
+      managementRating: 3,
+      comment:
+        "Đồng nghiệp giỏi và hỗ trợ nhau. Lương cạnh tranh, nhưng quy trình duyệt thay đổi khá chậm.",
+      createdAt: "2026-11-20T02:00:00Z",
+      updatedAt: "2026-11-20T02:00:00Z",
+    },
+    {
+      id: 2,
+      companyId: 203,
+      candidateId: 2,
+      verifiedEmployment: true,
+      environmentRating: 5,
+      compensationRating: 4,
+      advancementRating: 4,
+      managementRating: 4,
+      comment: "Môi trường học nhanh, được giao việc thật ngay từ tháng đầu.",
+      createdAt: "2026-11-12T07:30:00Z",
+      updatedAt: "2026-11-12T07:30:00Z",
+    },
+    {
+      id: 3,
+      companyId: 203,
+      candidateId: 3,
+      verifiedEmployment: false,
+      environmentRating: 3,
+      compensationRating: 3,
+      advancementRating: 4,
+      managementRating: 2,
+      comment: null,
+      createdAt: "2026-10-30T11:00:00Z",
+      updatedAt: "2026-10-30T11:00:00Z",
+    },
+    {
+      id: 4,
+      companyId: 201,
+      candidateId: 2,
+      verifiedEmployment: false,
+      environmentRating: 3,
+      compensationRating: 4,
+      advancementRating: 3,
+      managementRating: 4,
+      comment: "Ca đêm hơi nặng nhưng phụ cấp và xe đưa đón rõ ràng.",
+      createdAt: "2026-11-05T04:00:00Z",
+      updatedAt: "2026-11-05T04:00:00Z",
+    },
+  ];
   /** Publicly visible, verified companies and their published postings. */
   const publicJobCompanies = [
     { id: 201, name: "Công ty TNHH Vận tải & Kho lạnh Việt Thành" },
@@ -1319,6 +1630,60 @@ export function createMockApiServer() {
       });
       return;
     }
+    const publicCompanyReviewsRoute = /^\/api\/companies\/public\/(\d+)\/reviews$/.exec(path);
+    if (req.method === "GET" && publicCompanyReviewsRoute) {
+      const companyId = Number(publicCompanyReviewsRoute[1]);
+      const company = publicJobCompanies.find((entry) => entry.id === companyId);
+      const jobs = publicJobs.filter((job) => job.companyId === companyId);
+      if (!company || !jobs.length) {
+        send(404, "40400 COMPANY_NOT_FOUND: Company not found");
+        return;
+      }
+      const rows = companyReviewRows
+        .filter((review) => review.companyId === companyId)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id);
+      const count = rows.length;
+      const average = (key) =>
+        count ? Number((rows.reduce((total, row) => total + row[key], 0) / count).toFixed(2)) : 0;
+      const overall = (row) =>
+        Number(
+          (
+            (row.environmentRating +
+              row.compensationRating +
+              row.advancementRating +
+              row.managementRating) /
+            4
+          ).toFixed(2),
+        );
+      const page = Math.max(0, Number(url.searchParams.get("page")) || 0);
+      const size = Math.min(20, Math.max(1, Number(url.searchParams.get("size")) || 10));
+      const totalPages = Math.max(1, Math.ceil(count / size));
+      send(200, "Company reviews retrieved successfully", {
+        summary: {
+          count,
+          overallAverage: Number(
+            (rows.reduce((total, row) => total + overall(row), 0) / Math.max(1, count)).toFixed(2),
+          ),
+          environmentAverage: average("environmentRating"),
+          compensationAverage: average("compensationRating"),
+          advancementAverage: average("advancementRating"),
+          managementAverage: average("managementRating"),
+        },
+        reviews: {
+          content: rows.slice(page * size, (page + 1) * size).map((row) => ({
+            ...row,
+            overallRating: overall(row),
+          })),
+          pageNumber: page,
+          pageSize: size,
+          totalElements: count,
+          totalPages,
+          first: page === 0,
+          last: page + 1 >= totalPages,
+        },
+      });
+      return;
+    }
     const token = req.headers.authorization?.replace(/^Bearer /, "");
     const session = accessTokens.get(token);
     const user =
@@ -1470,6 +1835,7 @@ export function createMockApiServer() {
         fullName: `${user.lastName} ${user.firstName}`.trim() || "Nguyễn An",
         avatarUrl: "https://api.dicebear.com/7.x/notionists/svg?seed=Nguyen Van An (Alex)",
         phoneNumber: user.phone || null,
+        about: null,
         skills: seededSkills,
         experience: seededExperience,
         education: seededEducation,
@@ -1489,6 +1855,7 @@ export function createMockApiServer() {
         }
         Object.assign(previous, {
           avatarUrl: body.avatarUrl,
+          about: typeof body.about === "string" ? body.about.trim() || null : previous.about,
           skills: body.skills,
           experience: Array.isArray(body.experience) ? body.experience : previous.experience,
           education: Array.isArray(body.education) ? body.education : previous.education,
@@ -1803,6 +2170,493 @@ export function createMockApiServer() {
     }
 
     const cvMatch = /^\/api\/v1\/candidate\/cvs\/([^/]+)\/download-url$/.exec(path);
+    if (req.method === "POST" && path === "/api/reports") {
+      let payload = null;
+      try {
+        payload = body.report instanceof Blob ? JSON.parse(await body.report.text()) : body.report;
+      } catch {
+        payload = null;
+      }
+      const complaint =
+        payload && typeof payload.complaint === "string" ? payload.complaint.trim() : "";
+      if (
+        !payload ||
+        !["COMPANY", "JOB", "CANDIDATE"].includes(payload.targetType) ||
+        typeof payload.targetId !== "string" ||
+        complaint.length < 10 ||
+        complaint.length > 5000
+      ) {
+        send(400, "40001 INVALID_REPORT");
+        return;
+      }
+      const report = {
+        id: nextReportId++,
+        reporterId: user.id,
+        targetType: payload.targetType,
+        targetId: payload.targetId,
+        status: "OPEN",
+        complaint,
+        processingOutcome: null,
+        createdAt: new Date().toISOString(),
+        evidence: [],
+      };
+      staffReports.unshift(report);
+      send(200, "Report submitted", {
+        id: report.id,
+        targetType: report.targetType,
+        targetId: report.targetId,
+        status: report.status,
+        createdAt: report.createdAt,
+      });
+      return;
+    }
+
+    if (path === "/api/staff/reports" || path.startsWith("/api/staff/reports/")) {
+      if (user.role !== "STAFF") {
+        send(403, "40300 FORBIDDEN");
+        return;
+      }
+      if (req.method === "GET" && path === "/api/staff/reports") {
+        const status = url.searchParams.get("status") || "ALL";
+        const targetType = url.searchParams.get("targetType") || "ALL";
+        if (
+          !["ALL", "OPEN", "IN_REVIEW", "RESOLVED", "REJECTED"].includes(status) ||
+          !["ALL", "COMPANY", "JOB", "CANDIDATE"].includes(targetType)
+        ) {
+          send(400, "40001 INVALID_REPORT_FILTER");
+          return;
+        }
+        const matches = [...staffReports]
+          .filter((report) => status === "ALL" || report.status === status)
+          .filter((report) => targetType === "ALL" || report.targetType === targetType)
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id);
+        const page = Math.max(0, Number(url.searchParams.get("page")) || 0);
+        const size = Math.min(100, Math.max(1, Number(url.searchParams.get("size")) || 20));
+        const totalElements = matches.length;
+        const totalPages = Math.max(1, Math.ceil(totalElements / size));
+        send(200, "Staff reports retrieved successfully", {
+          content: matches
+            .slice(page * size, page * size + size)
+            .map((report) => reportSummary(report)),
+          pageNumber: page,
+          pageSize: size,
+          totalElements,
+          totalPages,
+          first: page === 0,
+          last: page + 1 >= totalPages,
+        });
+        return;
+      }
+      const evidenceMatch = /^\/api\/staff\/reports\/(\d+)\/evidence\/([\w-]+)$/.exec(path);
+      if (req.method === "GET" && evidenceMatch) {
+        const report = staffReports.find((entry) => entry.id === Number(evidenceMatch[1]));
+        const file = report?.evidence?.find((entry) => entry.id === evidenceMatch[2]);
+        if (!file || file.available !== true || typeof file.content !== "string") {
+          send(404, "REPORT_EVIDENCE_NOT_FOUND");
+          return;
+        }
+        res.writeHead(200, {
+          "Content-Type": file.contentType,
+          "Content-Disposition": `attachment; filename="${file.filename}"`,
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
+        });
+        res.end(Buffer.from(file.content, "utf8"));
+        return;
+      }
+      const reportMatch = /^\/api\/staff\/reports\/(\d+)$/.exec(path);
+      if (reportMatch) {
+        const report = staffReports.find((entry) => entry.id === Number(reportMatch[1]));
+        if (!report) {
+          send(404, "REPORT_NOT_FOUND");
+          return;
+        }
+        if (req.method === "GET") {
+          send(200, "Staff report retrieved successfully", reportDetail(report));
+          return;
+        }
+        if (req.method === "PATCH") {
+          if (!["IN_REVIEW", "RESOLVED", "REJECTED"].includes(body?.status)) {
+            send(400, "40001 INVALID_REPORT_STATUS");
+            return;
+          }
+          const outcome =
+            typeof body.processingOutcome === "string" ? body.processingOutcome.trim() : "";
+          if (outcome.length > 2000) {
+            send(400, "40001 INVALID_PROCESSING_OUTCOME");
+            return;
+          }
+          report.status = body.status;
+          if (outcome) report.processingOutcome = outcome;
+          send(200, "Report updated", reportDetail(report));
+          return;
+        }
+      }
+    }
+
+    if (path.startsWith("/api/staff/accounts/")) {
+      if (user.role !== "STAFF") {
+        send(403, "40300 FORBIDDEN");
+        return;
+      }
+      const accountMatch = /^\/api\/staff\/accounts\/(users|companies)(?:\/(\d+))?$/.exec(path);
+      if (accountMatch) {
+        const type = accountMatch[1];
+        const accountRows =
+          type === "users"
+            ? users.map((entry) => ({
+                id: entry.id,
+                username: entry.username,
+                firstName: entry.firstName,
+                lastName: entry.lastName,
+                email: entry.email,
+                role: entry.role,
+                emailVerified: entry.emailVerified ?? true,
+                status: "ACTIVE",
+                createdAt: "2026-01-10T00:00:00Z",
+                updatedAt: "2026-11-01T00:00:00Z",
+                activeBan: null,
+                canBan: entry.role !== "STAFF",
+                canUnban: false,
+              }))
+            : publicJobCompanies.map((entry) => ({
+                id: entry.id,
+                name: entry.name,
+                taxCode: `0312${String(entry.id).padStart(6, "0")}`,
+                verificationStatus: "VERIFIED",
+                isBanned: false,
+                createdAt: "2026-01-15T00:00:00Z",
+                updatedAt: "2026-11-01T00:00:00Z",
+                activeBan: null,
+                canBan: true,
+                canUnban: false,
+              }));
+        if (req.method === "GET" && accountMatch[2]) {
+          const row = accountRows.find((entry) => entry.id === Number(accountMatch[2]));
+          if (!row) {
+            send(404, "40400 ACCOUNT_NOT_FOUND");
+            return;
+          }
+          send(200, "Staff account retrieved successfully", row);
+          return;
+        }
+        if (req.method === "GET") {
+          const keyword = (url.searchParams.get("q") || "").trim().toLowerCase();
+          const rows = accountRows.filter(
+            (row) =>
+              !keyword ||
+              [row.username, row.firstName, row.lastName, row.email, row.name, row.taxCode]
+                .filter(Boolean)
+                .some((value) => String(value).toLowerCase().includes(keyword)),
+          );
+          const page = Math.max(0, Number(url.searchParams.get("page")) || 0);
+          const size = Math.min(100, Math.max(1, Number(url.searchParams.get("size")) || 20));
+          const totalElements = rows.length;
+          const totalPages = Math.max(1, Math.ceil(totalElements / size));
+          send(200, "Staff accounts retrieved successfully", {
+            content: rows.slice(page * size, (page + 1) * size),
+            pageNumber: page,
+            pageSize: size,
+            totalElements,
+            totalPages,
+            first: page === 0,
+            last: page + 1 >= totalPages,
+          });
+          return;
+        }
+      }
+    }
+
+    if (
+      path === "/api/staff/job-revisions" ||
+      path.startsWith("/api/staff/job-revisions/") ||
+      path.startsWith("/api/staff/jobs/")
+    ) {
+      if (user.role !== "STAFF") {
+        send(403, "40300 FORBIDDEN");
+        return;
+      }
+      if (req.method === "GET" && path === "/api/staff/job-revisions") {
+        const status = url.searchParams.get("status") || "ALL";
+        if (!["ALL", "PENDING_REVIEW", "APPROVED", "REJECTED", "WITHDRAWN"].includes(status)) {
+          send(400, "40001 INVALID_REVISION_STATUS");
+          return;
+        }
+        const keyword = (url.searchParams.get("q") || "").trim().toLowerCase();
+        const rows = staffJobRevisions
+          .filter((row) => status === "ALL" || row.state === status)
+          .filter(
+            (row) =>
+              !keyword ||
+              row.content.title.toLowerCase().includes(keyword) ||
+              row.companyName.toLowerCase().includes(keyword),
+          )
+          .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt) || b.id - a.id);
+        send(200, "Staff job revisions retrieved successfully", staffJobPage(rows, url));
+        return;
+      }
+      const scanMatch = /^\/api\/staff\/job-revisions\/(\d+)\/scans\/latest$/.exec(path);
+      if (req.method === "GET" && scanMatch) {
+        send(200, "Latest scan retrieved successfully", null);
+        return;
+      }
+      const decisionMatch = /^\/api\/staff\/job-revisions\/(\d+)\/decision$/.exec(path);
+      if (req.method === "PUT" && decisionMatch) {
+        const review = staffJobRevisions.find((row) => row.id === Number(decisionMatch[1]));
+        if (!review) {
+          send(404, "40400 REVISION_NOT_FOUND");
+          return;
+        }
+        if (!["APPROVED", "REJECTED"].includes(body?.outcome)) {
+          send(400, "40001 INVALID_DECISION");
+          return;
+        }
+        if (
+          body.expectedJobVersion !== review.jobVersion ||
+          body.expectedRevisionVersion !== review.revisionVersion
+        ) {
+          send(409, "40022 CONCURRENT_MODIFICATION");
+          return;
+        }
+        review.state = body.outcome;
+        review.approvalEligible = false;
+        review.reviewerUserId = user.id;
+        review.decidedAt = new Date().toISOString();
+        review.rejectionReason = body.outcome === "REJECTED" ? (body.reason ?? null) : null;
+        review.jobVersion += 1;
+        review.revisionVersion += 1;
+        send(200, "Decision recorded", {
+          jobId: review.jobId,
+          revisionId: review.id,
+          outcome: body.outcome,
+          publicationStatus: review.state === "APPROVED" ? "PUBLISHED" : "PAUSED",
+          jobVersion: review.jobVersion,
+          revisionVersion: review.revisionVersion,
+        });
+        return;
+      }
+      const revisionMatch = /^\/api\/staff\/job-revisions\/(\d+)$/.exec(path);
+      if (req.method === "GET" && revisionMatch) {
+        const review = staffJobRevisions.find((row) => row.id === Number(revisionMatch[1]));
+        if (!review) {
+          send(404, "40400 REVISION_NOT_FOUND");
+          return;
+        }
+        send(200, "Staff job revision retrieved successfully", review);
+        return;
+      }
+      const jobHistoryMatch = /^\/api\/staff\/jobs\/(\d+)\/revisions$/.exec(path);
+      if (req.method === "GET" && jobHistoryMatch) {
+        const rows = staffJobRevisions
+          .filter((row) => row.jobId === Number(jobHistoryMatch[1]))
+          .sort((a, b) => b.revisionNumber - a.revisionNumber);
+        send(200, "Job revisions retrieved successfully", staffJobPage(rows, url));
+        return;
+      }
+    }
+
+    if (path === "/api/candidate/saved-jobs" || path.startsWith("/api/candidate/saved-jobs/")) {
+      const rows = savedJobRows.get(user.id) ?? [];
+      const sendPage = () => {
+        const page = Math.max(0, Number(url.searchParams.get("page")) || 0);
+        const size = Math.min(50, Math.max(1, Number(url.searchParams.get("size")) || 10));
+        const totalElements = rows.length;
+        const totalPages = Math.max(1, Math.ceil(totalElements / size));
+        send(200, "Saved jobs retrieved successfully", {
+          content: rows.slice(page * size, (page + 1) * size).map((row) => {
+            const job = publicJobs.find((entry) => entry.id === row.jobId);
+            return {
+              jobId: row.jobId,
+              savedAt: row.savedAt,
+              available: Boolean(job),
+              job: job ? publicJobDetail(job) : null,
+            };
+          }),
+          pageNumber: page,
+          pageSize: size,
+          totalElements,
+          totalPages,
+          first: page === 0,
+          last: page + 1 >= totalPages,
+        });
+      };
+      if (req.method === "GET" && path === "/api/candidate/saved-jobs") {
+        sendPage();
+        return;
+      }
+      if (req.method === "GET" && path === "/api/candidate/saved-jobs/count") {
+        send(200, "Saved job count retrieved successfully", rows.length);
+        return;
+      }
+      const savedMatch = /^\/api\/candidate\/saved-jobs\/(\d+)(\/saved)?$/.exec(path);
+      if (savedMatch) {
+        const jobId = Number(savedMatch[1]);
+        if (savedMatch[2]) {
+          if (req.method === "GET") {
+            send(
+              200,
+              "Saved flag retrieved successfully",
+              rows.some((row) => row.jobId === jobId),
+            );
+            return;
+          }
+        } else if (req.method === "POST") {
+          const job = publicJobs.find((entry) => entry.id === jobId);
+          if (!job) {
+            send(404, "40478 JOB_NOT_FOUND: The job posting could not be found.");
+            return;
+          }
+          let row = rows.find((entry) => entry.jobId === jobId);
+          if (!row) {
+            row = { jobId, savedAt: new Date().toISOString() };
+            rows.unshift(row);
+            savedJobRows.set(user.id, rows);
+          }
+          send(200, "Job saved", {
+            jobId: row.jobId,
+            savedAt: row.savedAt,
+            available: true,
+            job: publicJobDetail(job),
+          });
+          return;
+        } else if (req.method === "DELETE") {
+          const index = rows.findIndex((entry) => entry.jobId === jobId);
+          if (index >= 0) rows.splice(index, 1);
+          send(200, "Job removed from saved", null);
+          return;
+        }
+      }
+    }
+
+    if (
+      path === "/api/candidate/recently-viewed" ||
+      path.startsWith("/api/candidate/recently-viewed/")
+    ) {
+      const rows = recentlyViewedRows.get(user.id) ?? [];
+      const sendPage = () => {
+        const page = Math.max(0, Number(url.searchParams.get("page")) || 0);
+        const size = Math.min(50, Math.max(1, Number(url.searchParams.get("size")) || 10));
+        const totalElements = rows.length;
+        const totalPages = Math.max(1, Math.ceil(totalElements / size));
+        send(200, "Recently viewed jobs retrieved successfully", {
+          content: rows.slice(page * size, (page + 1) * size).map((row) => {
+            const job = publicJobs.find((entry) => entry.id === row.jobId);
+            return {
+              jobId: row.jobId,
+              viewedAt: row.viewedAt,
+              available: Boolean(job),
+              job: job ? publicJobDetail(job) : null,
+            };
+          }),
+          pageNumber: page,
+          pageSize: size,
+          totalElements,
+          totalPages,
+          first: page === 0,
+          last: page + 1 >= totalPages,
+        });
+      };
+      if (req.method === "GET" && path === "/api/candidate/recently-viewed") {
+        sendPage();
+        return;
+      }
+      if (req.method === "GET" && path === "/api/candidate/recently-viewed/count") {
+        send(200, "Recently viewed count retrieved successfully", rows.length);
+        return;
+      }
+      if (req.method === "DELETE" && path === "/api/candidate/recently-viewed") {
+        rows.length = 0;
+        recentlyViewedRows.set(user.id, rows);
+        send(200, "Viewing history cleared", null);
+        return;
+      }
+      const recentMatch = /^\/api\/candidate\/recently-viewed\/(\d+)$/.exec(path);
+      if (req.method === "POST" && recentMatch) {
+        const jobId = Number(recentMatch[1]);
+        const job = publicJobs.find((entry) => entry.id === jobId);
+        if (!job) {
+          send(404, "40478 JOB_NOT_FOUND: The job posting could not be found.");
+          return;
+        }
+        const index = rows.findIndex((entry) => entry.jobId === jobId);
+        if (index >= 0) rows.splice(index, 1);
+        rows.unshift({ jobId, viewedAt: new Date().toISOString() });
+        if (rows.length > 50) rows.length = 50;
+        recentlyViewedRows.set(user.id, rows);
+        send(200, "View recorded");
+        return;
+      }
+    }
+
+    const ownReviewRoute = /^\/api\/candidate\/companies\/(\d+)\/review$/.exec(path);
+    if (ownReviewRoute) {
+      const companyId = Number(ownReviewRoute[1]);
+      if (req.method === "GET") {
+        const review = companyReviewRows.find(
+          (row) => row.companyId === companyId && row.candidateId === user.id,
+        );
+        send(
+          200,
+          "Own review retrieved successfully",
+          review
+            ? {
+                ...review,
+                overallRating: Number(
+                  (
+                    (review.environmentRating +
+                      review.compensationRating +
+                      review.advancementRating +
+                      review.managementRating) /
+                    4
+                  ).toFixed(2),
+                ),
+              }
+            : null,
+        );
+        return;
+      }
+      if (req.method === "PUT") {
+        const ratings = [
+          body?.environmentRating,
+          body?.compensationRating,
+          body?.advancementRating,
+          body?.managementRating,
+        ];
+        if (ratings.some((value) => !Number.isInteger(value) || value < 1 || value > 5)) {
+          send(400, "40001 INVALID_RATING");
+          return;
+        }
+        const existing = companyReviewRows.find(
+          (row) => row.companyId === companyId && row.candidateId === user.id,
+        );
+        const now = new Date().toISOString();
+        const comment =
+          typeof body?.comment === "string" && body.comment.trim() ? body.comment.trim() : null;
+        const row = existing ?? {
+          id: companyReviewRows.length + 1,
+          companyId,
+          candidateId: user.id,
+          createdAt: now,
+        };
+        Object.assign(row, {
+          environmentRating: ratings[0],
+          compensationRating: ratings[1],
+          advancementRating: ratings[2],
+          managementRating: ratings[3],
+          comment,
+          updatedAt: now,
+        });
+        if (!existing) companyReviewRows.push(row);
+        send(200, "Review saved", {
+          ...row,
+          overallRating: Number(
+            ((ratings[0] + ratings[1] + ratings[2] + ratings[3]) / 4).toFixed(2),
+          ),
+        });
+        return;
+      }
+    }
+
     if (req.method === "GET" && path === "/api/candidate/cvs") {
       const profile = candidateProfiles.get(user.id) || {
         id: randomUUID(),

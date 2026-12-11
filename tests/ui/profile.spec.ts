@@ -59,6 +59,39 @@ test.describe("candidate profile", () => {
     ).toBeVisible();
   });
 
+  test("persists the personal introduction to the account and clears it", async ({ page }) => {
+    await page.getByRole("button", { name: "Cập nhật giới thiệu bản thân" }).click();
+    const textarea = page.locator("#profile-about");
+    await expect(textarea).toHaveValue(
+      "Kỹ sư hệ thống với 6 năm kinh nghiệm xây dựng nền tảng tuyển dụng.",
+    );
+
+    const introduction = "Tôi xây dựng hệ thống tuyển dụng đáng tin cậy và kiểm thử tự động.";
+    await textarea.fill(introduction);
+    await page.getByRole("button", { name: "Lưu thay đổi" }).click();
+    await expect(page.getByRole("dialog")).toContainText(
+      "Phần giới thiệu bản thân đã được cập nhật.",
+    );
+    await page.getByRole("button", { name: "Đóng" }).click();
+
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.getByText(introduction, { exact: true })).toBeVisible();
+
+    await page.getByRole("button", { name: "Cập nhật giới thiệu bản thân" }).click();
+    await page.locator("#profile-about").fill("");
+    await page.getByRole("button", { name: "Lưu thay đổi" }).click();
+    await expect(page.getByRole("dialog")).toContainText(
+      "Phần giới thiệu bản thân đã được cập nhật.",
+    );
+    await page.getByRole("button", { name: "Đóng" }).click();
+
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.getByText(introduction, { exact: true })).toBeHidden();
+    await expect(
+      page.getByText("Giới thiệu điểm mạnh và số năm kinh nghiệm của bạn.", { exact: true }),
+    ).toBeVisible();
+  });
+
   test("shows inline validation and removes an added education entry", async ({ page }) => {
     await page.getByRole("button", { name: "Chỉnh sửa học vấn" }).click();
     await page.getByRole("button", { name: "Thêm trình độ học vấn" }).click();

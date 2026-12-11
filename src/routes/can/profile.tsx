@@ -106,6 +106,7 @@ function mapApiProfileToDetails(
     phone: toLocalPhone(api.phoneNumber),
     avatarUrl: api.avatarUrl,
     isPublic: api.isPublic,
+    experience: api.about ?? "",
     skills: api.skills,
     experiences:
       api.experience?.map((entry: ApiExperienceEntry, index) => ({
@@ -472,6 +473,7 @@ function CandidateProfilePage() {
         lastName: nextProfile.lastName,
         phoneNumber: phoneValue ?? null,
         avatarUrl: currentAvatarUrl(draft),
+        about: touches("about") ? nextProfile.experience.trim() : undefined,
         skills: nextProfile.skills,
         experience: apiExperience,
         education: apiEducation,

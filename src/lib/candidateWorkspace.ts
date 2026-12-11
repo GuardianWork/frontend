@@ -48,7 +48,7 @@ const vn = {
     intro: "Thông tin hiển thị với nhà tuyển dụng và trạng thái hồ sơ của bạn.",
     editProfile: "Chỉnh sửa hồ sơ",
     metaNote:
-      "Họ, tên, liên hệ, kỹ năng và giới thiệu được lưu trên tài khoản. Các mục kinh nghiệm, học vấn chi tiết bên dưới là bản minh họa cục bộ trong trình duyệt.",
+      "Họ, tên, liên hệ, kỹ năng, giới thiệu, kinh nghiệm và học vấn được lưu trên tài khoản.",
     loading: "Đang tải hồ sơ…",
     loadError: "Không tải được hồ sơ. Vui lòng thử lại.",
     reload: "Tải lại hồ sơ",
@@ -288,7 +288,7 @@ const en: Copy = {
     intro: "The information recruiters see and the current state of your profile.",
     editProfile: "Edit profile",
     metaNote:
-      "Your name, contact details, skills and introduction are saved to your account. Detailed experience and education below are local samples in this browser.",
+      "Your name, contact details, skills, introduction, experience and education are saved to your account.",
     loading: "Loading profile…",
     loadError: "Couldn't load your profile. Please try again.",
     reload: "Reload profile",

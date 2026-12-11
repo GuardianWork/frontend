@@ -33,6 +33,7 @@ import { Header } from "./Header";
 import { CompanyMark } from "./PublicJobsView";
 import { useJobsPath } from "@/hooks/useJobsPath";
 import { CompanyIcon } from "../icons";
+import { CompanyReviewsPanel } from "./CompanyReviewsPanel";
 import { useCandidate } from "@/context/CandidateContext";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -293,11 +294,10 @@ export function CompanyReviewView({
   const tabs: { id: CompanyTabId; label: string; disabled?: boolean }[] = [
     { id: "gioi-thieu", label: dict.companyReview.tabOverview },
     { id: "viec-lam", label: dict.companyReview.tabJobs },
-    { id: "danh-gia", label: dict.companyReview.tabReviews, disabled: true },
+    { id: "danh-gia", label: dict.companyReview.tabReviews },
   ];
 
   const selectTab = (nextTab: CompanyTabId) => {
-    if (nextTab === "danh-gia") return;
     const tab = nextTab === DEFAULT_COMPANY_TAB ? undefined : nextTab;
     void navigate({
       to: workspace ? "/can/companies/$companyId" : "/companies/$companyId",
@@ -625,6 +625,7 @@ export function CompanyReviewView({
               </div>
             ) : null}
 
+            {activeTab === "danh-gia" ? <CompanyReviewsPanel companyId={companyId} /> : null}
             {activeTab === "viec-lam" ? (
               <div
                 id="company-panel-viec-lam"

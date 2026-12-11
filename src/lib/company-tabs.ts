@@ -4,15 +4,13 @@ export type CompanyTabId = (typeof COMPANY_TAB_IDS)[number];
 
 export const DEFAULT_COMPANY_TAB: CompanyTabId = "gioi-thieu";
 
-/** Tabs that can actually be opened today. Reviews are listed but disabled. */
-export type CompanyTabSelection = Exclude<CompanyTabId, "danh-gia">;
+export type CompanyTabSelection = CompanyTabId;
 
 export function companyTabFromSearch(
   search: Record<string, unknown>,
 ): CompanyTabSelection | undefined {
   const value = search.tab;
-  if (value === "gioi-thieu" || value === "viec-lam") return value;
-  return undefined;
+  return COMPANY_TAB_IDS.find((id) => id === value);
 }
 
 export function parseCompanyTabSearch(search: Record<string, unknown>): {
