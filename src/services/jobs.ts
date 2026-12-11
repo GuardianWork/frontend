@@ -3,13 +3,6 @@ import { authenticatedRequest } from "./auth.ts";
 
 export type JobStatus = "DRAFT" | "PUBLISHED" | "PAUSED" | "SUSPENDED" | "CLOSED" | "EXPIRED";
 export type RevisionState = "DRAFT" | "PENDING_REVIEW" | "APPROVED" | "REJECTED" | "WITHDRAWN";
-export interface ScreeningQuestion {
-  key: string;
-  type: "SHORT_TEXT" | "SINGLE_CHOICE" | "YES_NO" | "NUMERIC";
-  prompt: string;
-  required: boolean;
-  options?: string[];
-}
 export interface JobContent {
   title?: string;
   description?: string;
@@ -25,7 +18,6 @@ export interface JobContent {
     currency?: "VND" | "USD";
     payPeriod?: "HOUR" | "DAY" | "MONTH" | "YEAR";
   };
-  screeningQuestions?: ScreeningQuestion[];
 }
 export interface JobRevision {
   id: number;

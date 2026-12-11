@@ -58,7 +58,6 @@ export interface PublicJobContent {
   deadline?: string;
   headcount?: number;
   compensation?: CompensationDetail;
-  screeningQuestions?: unknown[];
 }
 
 export interface PublicJobSearchResult {

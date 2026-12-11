@@ -431,13 +431,6 @@
   font-weight: 400;
   color: var(--jp-muted);
 }
-.jp-question {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding-block: 20px;
-  border-block: 1px solid var(--jp-rule);
-}
 .jp-editor-footer {
   display: flex;
   align-items: center;
@@ -961,15 +954,6 @@
 .jp-review-missing {
   color: var(--jp-muted);
   font-size: 15px;
-}
-.jp-review-details .jp-review-questions-heading {
-  margin-top: 24px;
-}
-.jp-review-questions {
-  margin-top: 8px;
-}
-.jp-review-questions > li + li {
-  margin-top: 24px;
 }
 .jp-review-detail {
   display: grid;

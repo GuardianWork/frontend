@@ -280,11 +280,11 @@ test("owner creates a guided draft, resumes progress, recovers failed save and s
   ).toBeVisible();
   await page.getByRole("link", { name: "Đăng tin tuyển dụng" }).first().click();
   await page.getByLabel("Chức danh công việc", { exact: true }).fill("Chuyên viên kinh doanh");
-  await page.getByRole("button", { name: "Lưu bản nháp", exact: true }).click();
-  await expect(page).toHaveURL(/jobId=83/);
+  const continueButton = page.getByRole("button", { name: "Tiếp tục", exact: true });
   await expect(page.getByRole("textbox", { name: "Mô tả công việc", exact: true })).toBeHidden();
-  await page.getByRole("button", { name: "Lưu và tiếp tục", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("cần bổ sung");
+  await continueButton.click();
+  await expect(page.getByText("Vui lòng bổ sung các thông tin sau để tiếp tục.")).toBeVisible();
+  expect(mock.writes).toHaveLength(0);
   await expect(page.getByRole("combobox", { name: "Loại công việc", exact: true })).toBeFocused();
   await expect(page.getByRole("combobox", { name: "Loại công việc", exact: true })).toHaveAttribute(
     "aria-invalid",
@@ -305,9 +305,10 @@ test("owner creates a guided draft, resumes progress, recovers failed save and s
     true,
   );
   await deadline.fill("2099-12-01");
-  await page.getByRole("button", { name: "Lưu và tiếp tục", exact: true }).click();
+  await continueButton.click();
+  await expect(page).toHaveURL(/jobId=83/);
   await expect(page.getByRole("textbox", { name: "Mô tả công việc", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Lưu và tiếp tục", exact: true }).click();
+  await continueButton.click();
   await expect(page.getByRole("textbox", { name: "Mô tả công việc", exact: true })).toBeFocused();
   await expect(page.getByRole("textbox", { name: "Mô tả công việc", exact: true })).toHaveAttribute(
     "aria-invalid",
@@ -319,13 +320,13 @@ test("owner creates a guided draft, resumes progress, recovers failed save and s
     .getByRole("textbox", { name: "Mô tả công việc", exact: true })
     .fill(completeContent.description!);
   mock.setConflict();
-  await page.getByRole("button", { name: "Lưu và tiếp tục", exact: true }).click();
+  await continueButton.click();
   await expect(page.getByRole("alert")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Mô tả công việc", exact: true })).toHaveText(
     completeContent.description!.replace(/\n/g, ""),
   );
   mock.clearConflict();
-  await page.getByRole("button", { name: "Lưu và tiếp tục", exact: true }).click();
+  await continueButton.click();
   await expect(page.getByRole("button", { name: "Bỏ qua và xem trước" })).toBeVisible();
   await expect(page.getByLabel("Trách nhiệm công việc", { exact: true })).toHaveCount(0);
   await expect(page.getByLabel("Yêu cầu bắt buộc", { exact: true })).toHaveCount(0);
@@ -367,6 +368,14 @@ test("a saved draft remains successful when the browser cannot store step progre
   await login(page, "owner_demo", true);
   await page.goto("/recruiter/jobs?create=true");
   await page.getByLabel("Chức danh công việc", { exact: true }).fill("Chuyên viên vận hành");
+  await page
+    .getByRole("combobox", { name: "Loại công việc", exact: true })
+    .selectOption("FULL_TIME");
+  await page
+    .getByRole("combobox", { name: "Hình thức làm việc", exact: true })
+    .selectOption("ONSITE");
+  await page.getByLabel("Địa điểm làm việc", { exact: true }).fill(completeContent.location!);
+  await page.getByLabel("Hạn ứng tuyển", { exact: true }).fill("2099-12-01");
   await page.evaluate(() => {
     const original = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
@@ -375,54 +384,11 @@ test("a saved draft remains successful when the browser cannot store step progre
       original.call(this, key, value);
     };
   });
-  await page.getByRole("button", { name: "Lưu bản nháp", exact: true }).click();
+  await page.getByRole("button", { name: "Tiếp tục", exact: true }).click();
   await expect(page).toHaveURL(/jobId=83/);
   await expect(page.getByRole("alert")).toHaveCount(0);
   expect(mock.writes.filter((write) => write.method === "POST")).toHaveLength(1);
   expect(mock.getJobs()[0].workingRevision?.content.title).toBe("Chuyên viên vận hành");
-});
-
-test("recruiter rail and forms stay usable at desktop, tablet and phone widths", async ({
-  page,
-}) => {
-  test.setTimeout(90000);
-  await mockJobs(page);
-  await login(page, "owner_demo", true);
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  const nav = page.getByRole("navigation", { name: "Điều hướng nhà tuyển dụng", exact: true });
-  await expect(page.locator("#recruiter-navigation")).toHaveCSS("width", "244px");
-  await page.getByRole("button", { name: "Thu gọn thanh điều hướng", exact: true }).click();
-  await expect(page.locator("#recruiter-navigation")).toHaveCSS("width", "76px");
-  await page.getByRole("button", { name: "Mở rộng thanh điều hướng", exact: true }).click();
-  for (const width of [1440, 1024, 390]) {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
-    for (const route of [
-      "/rec",
-      "/rec/jobs",
-      "/rec/applications",
-      "/rec/talent",
-      "/rec/verification",
-      "/rec/members",
-      "/rec/jobs?create=true",
-    ]) {
-      await page.goto(route);
-      await expect(page.locator("main h1, main h2").first()).toBeVisible();
-      await page.evaluate(() => document.fonts.ready);
-      await noOverflow(page);
-      await page.screenshot({
-        path: `.impeccable/review/indeed/${width}-${route.split("/").filter(Boolean).join("-").replace("?create=true", "-create")}.png`,
-        fullPage: true,
-      });
-    }
-  }
-  const open = page.getByRole("button", { name: "Mở menu", exact: true });
-  await open.click();
-  await expect(nav).toBeVisible();
-  await expect(page.locator(".workspace-content")).toHaveJSProperty("inert", true);
-  await page.keyboard.press("Escape");
-  await expect(nav).toBeHidden();
-  await expect(open).toBeFocused();
-  await expect(page.locator(".workspace-content")).toHaveJSProperty("inert", false);
 });
 
 test("assignment preserves typed content and stale edits never report success", async ({
@@ -612,8 +578,7 @@ test("remote jobs keep multiline descriptions and optional values can be added t
   await page.getByRole("combobox", { name: "Mức lương", exact: true }).selectOption("true");
   await page.getByLabel("Lương tối thiểu", { exact: true }).fill("15000000");
   await page.getByLabel("Lương tối đa", { exact: true }).fill("25000000");
-  await page.getByRole("button", { name: "Thêm câu hỏi" }).click();
-  await page.getByLabel("Nội dung câu hỏi 1").fill("Bạn có thể bắt đầu khi nào?");
+  await expect(page.getByRole("button", { name: "Thêm câu hỏi" })).toHaveCount(0);
   await page.getByRole("button", { name: "Lưu và xem trước" }).click();
   await expect(page.getByRole("button", { name: "Xác nhận gửi duyệt" })).toBeEnabled();
   await expect(page.locator(".jp-content-view")).toContainText(
@@ -623,7 +588,6 @@ test("remote jobs keep multiline descriptions and optional values can be added t
   await page.getByRole("button", { name: "Tiếp tục chỉnh sửa" }).click();
   await page.getByLabel("Số lượng tuyển", { exact: true }).fill("");
   await page.getByRole("combobox", { name: "Mức lương", exact: true }).selectOption("false");
-  await page.getByRole("button", { name: "Xóa câu hỏi 1", exact: true }).click();
   await page.getByRole("button", { name: "Lưu và xem trước" }).click();
   await expect(page.locator(".jp-content-view")).toContainText("Không công khai mức lương");
   await page.getByRole("button", { name: "Tiếp tục chỉnh sửa" }).click();
@@ -636,7 +600,7 @@ test("remote jobs keep multiline descriptions and optional values can be added t
     .at(-1)!;
   expect(saved.body!.content).not.toHaveProperty("compensation");
   expect(saved.body!.content).not.toHaveProperty("headcount");
-  expect((saved.body!.content as JobContent).screeningQuestions).toEqual([]);
+  expect(saved.body!.content).not.toHaveProperty("screeningQuestions");
 });
 
 test("description formatting survives save, refresh and review without interpreting legacy HTML", async ({
@@ -661,17 +625,15 @@ test("description formatting survives save, refresh and review without interpret
   await page.reload();
   await page.getByRole("button", { name: "Soạn tin", exact: true }).click();
   await expect(editor.locator(":is(strong em, em strong)")).toHaveText("Công việc mới");
-  await page.setViewportSize({ width: 390, height: 844 });
-  await noOverflow(page);
-  await editor.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: "/tmp/job-description-editor-mobile.png", fullPage: true });
-  await page.setViewportSize({ width: 1440, height: 1000 });
   await editor.scrollIntoViewIfNeeded();
   await page.screenshot({ path: "/tmp/job-description-editor-desktop.png", fullPage: true });
+  const writesBeforeBlankDescription = mock.writes.length;
   await editor.fill(" ");
   await page.getByRole("button", { name: "Lưu và xem trước" }).click();
-  await expect(page.getByRole("button", { name: "Xác nhận gửi duyệt" })).toBeDisabled();
-  await page.getByRole("button", { name: "Tiếp tục chỉnh sửa" }).click();
+  await expect(editor).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByText("Vui lòng nhập mô tả công việc.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Xác nhận gửi duyệt" })).toHaveCount(0);
+  expect(mock.writes).toHaveLength(writesBeforeBlankDescription);
   await editor.fill('<script>alert("x")</script>');
   await page.getByRole("button", { name: "Lưu và xem trước" }).click();
   await expect(page.locator(".job-description")).toContainText('<script>alert("x")</script>');

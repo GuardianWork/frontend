@@ -24,7 +24,9 @@ test("real queue paginates on server and rejection persists after reload", async
   expect(api.filters).toContain("ALL");
   await page.screenshot({ path: info.outputPath("staff-job-queue-desktop.png") });
   await page.getByRole("link", { name: "Xem chi tiết Chuyên viên kế toán", exact: true }).click();
-  await expect(page.getByText("Kinh nghiệm kế toán của bạn?", { exact: true })).toBeVisible();
+  const review = page.locator(".jp-content-view");
+  await expect(review).toContainText("Kiểm tra chứng từ và lập báo cáo tài chính.");
+  await expect(review.getByText("Kinh nghiệm kế toán của bạn?", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Từ chối phiên bản", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("textbox").fill("short");

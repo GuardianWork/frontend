@@ -1,13 +1,7 @@
 import type { ReactNode } from "react";
 import { Pencil, Plus } from "lucide-react";
 import type { JobContent } from "@/services/jobs";
-import {
-  employmentTypes,
-  workArrangements,
-  payPeriods,
-  questionTypes,
-  formatJobDate,
-} from "@/lib/job-content";
+import { employmentTypes, workArrangements, payPeriods, formatJobDate } from "@/lib/job-content";
 import { JobDescription } from "./JobDescription";
 
 export function JobReviewDetails({
@@ -53,7 +47,6 @@ export function JobReviewDetails({
     </div>
   );
   const pay = content.compensation;
-  const questions = content.screeningQuestions ?? [];
   return (
     <>
       <section aria-label="Thông tin vị trí">
@@ -151,64 +144,6 @@ export function JobReviewDetails({
             </>
           )}
         </dl>
-        <div className="jp-review-section-heading jp-review-questions-heading">
-          <h4>Câu hỏi sàng lọc</h4>
-          {!questions.length && action(2, "Câu hỏi sàng lọc", "screeningQuestions", true)}
-        </div>
-        {!questions.length ? (
-          <p className="jp-review-missing">Chưa bổ sung</p>
-        ) : (
-          <ol className="jp-review-questions">
-            {questions.map((question, index) => (
-              <li key={question.key}>
-                <div className="jp-review-section-heading">
-                  <h4>Câu hỏi {index + 1}</h4>
-                  {action(
-                    2,
-                    `Câu hỏi ${index + 1}`,
-                    `question-${question.key}-prompt`,
-                    !question.prompt.trim(),
-                  )}
-                </div>
-                <dl className="jp-review-detail-list">
-                  {detail(
-                    "Nội dung câu hỏi",
-                    question.prompt,
-                    2,
-                    `question-${question.key}-prompt`,
-                    !question.prompt.trim(),
-                  )}
-                  {detail(
-                    "Kiểu trả lời",
-                    questionTypes[question.type],
-                    2,
-                    `question-${question.key}-type`,
-                    false,
-                  )}
-                  {detail(
-                    "Bắt buộc trả lời",
-                    question.required ? "Có" : "Không",
-                    2,
-                    `question-${question.key}-required`,
-                    false,
-                  )}
-                  {question.type === "SINGLE_CHOICE" &&
-                    detail(
-                      "Đáp án",
-                      <ul>
-                        {question.options?.map((option, i) => (
-                          <li key={i}>{option || "Chưa có nội dung"}</li>
-                        ))}
-                      </ul>,
-                      2,
-                      `question-${question.key}-options`,
-                      !question.options?.some((option) => option.trim()),
-                    )}
-                </dl>
-              </li>
-            ))}
-          </ol>
-        )}
       </section>
     </>
   );

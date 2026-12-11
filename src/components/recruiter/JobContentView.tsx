@@ -6,7 +6,6 @@ import {
   employmentTypes,
   workArrangements,
   payPeriods,
-  questionTypes,
   formatJobDate,
 } from "@/lib/job-content";
 import { JobDescription } from "./JobDescription";
@@ -68,26 +67,6 @@ export function JobContentView({
           {key === "description" && descriptionAnalysis}
         </section>
       ))}
-      {!!content.screeningQuestions?.length && (
-        <section>
-          <h4>Câu hỏi sàng lọc</h4>
-          <ol>
-            {content.screeningQuestions.map((q) => (
-              <li key={q.key}>
-                <strong>{q.prompt || "Chưa có câu hỏi"}</strong> · {questionTypes[q.type]}
-                {q.required ? " · Bắt buộc" : ""}
-                {q.options && (
-                  <ul>
-                    {q.options.map((option, i) => (
-                      <li key={i}>{option}</li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
     </article>
   );
 }

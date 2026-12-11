@@ -2,10 +2,10 @@ import { ValidationSummary } from "@/components/ui/validation-summary";
 import type { ScanFinding } from "@/services/jobScans";
 import { useState } from "react";
 import { JobDescriptionEditor } from "./JobDescriptionEditor";
-import { CircleAlert, Plus, Trash2 } from "lucide-react";
-import type { JobContent, ScreeningQuestion } from "@/services/jobs";
+import { CircleAlert } from "lucide-react";
+import type { JobContent } from "@/services/jobs";
 
-import { employmentTypes, workArrangements, payPeriods, questionTypes } from "@/lib/job-content";
+import { employmentTypes, workArrangements, payPeriods } from "@/lib/job-content";
 
 import { jobEditorIssues, basicJobFieldLabels } from "@/lib/job-content-validation";
 
@@ -81,9 +81,6 @@ export function JobContentEditor({
   );
   const update = (patch: Partial<JobContent>) => onChange({ ...content, ...patch });
   const compensation = content.compensation;
-  const questions = content.screeningQuestions ?? [];
-  const changeQuestion = (index: number, question: ScreeningQuestion) =>
-    update({ screeningQuestions: questions.map((old, i) => (i === index ? question : old)) });
   return (
     <fieldset disabled={disabled} className="jp-editor-fields">
       {(step === undefined || step === 0) && (
@@ -356,119 +353,6 @@ export function JobContentEditor({
               </label>
             </div>
           )}
-        </section>
-      )}
-      {(step === undefined || step === 2) && (
-        <section className="jp-form-section" aria-labelledby="job-questions-heading">
-          <h3 id="job-questions-heading">
-            Câu hỏi sàng lọc <span className="jp-optional">Không bắt buộc</span>
-          </h3>
-          <p>Tối đa 10 câu hỏi.</p>
-          {questions.map((question, index) => (
-            <div className="jp-question" key={question.key}>
-              <div className="jp-row">
-                <h4>Câu hỏi {index + 1}</h4>
-                <button
-                  className="jp-button jp-quiet"
-                  type="button"
-                  aria-label={`Xóa câu hỏi ${index + 1}`}
-                  onClick={() =>
-                    update({ screeningQuestions: questions.filter((_, i) => i !== index) })
-                  }
-                >
-                  <Trash2 size={16} aria-hidden="true" />
-                  Xóa
-                </button>
-              </div>
-              <label>
-                <span>
-                  Nội dung câu hỏi {index + 1} <RequiredMark />
-                </span>
-                <textarea
-                  {...fieldAttributes(`question-${question.key}-prompt`)}
-                  rows={2}
-                  maxLength={500}
-                  aria-required="true"
-                  aria-label={"Nội dung câu hỏi " + (index + 1)}
-                  value={question.prompt}
-                  onChange={(e) => changeQuestion(index, { ...question, prompt: e.target.value })}
-                />
-                {inlineError(`question-${question.key}-prompt`)}
-              </label>
-              <label>
-                <span>
-                  Kiểu trả lời câu {index + 1} <RequiredMark />
-                </span>
-                <select
-                  aria-required="true"
-                  aria-label={"Kiểu trả lời câu " + (index + 1)}
-                  value={question.type}
-                  onChange={(e) => {
-                    const type = e.target.value as ScreeningQuestion["type"];
-                    changeQuestion(index, {
-                      key: question.key,
-                      prompt: question.prompt,
-                      required: question.required,
-                      type,
-                      ...(type === "SINGLE_CHOICE" ? { options: ["", ""] } : {}),
-                    });
-                  }}
-                >
-                  {Object.entries(questionTypes).map(([value, label]) => (
-                    <option value={value} key={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {question.type === "SINGLE_CHOICE" && (
-                <label>
-                  <span>
-                    Đáp án câu {index + 1} <RequiredMark />
-                  </span>
-                  <span className="jp-hint">Mỗi dòng một đáp án, tối đa 200 ký tự mỗi đáp án.</span>
-                  <textarea
-                    {...fieldAttributes(`question-${question.key}-options`)}
-                    rows={4}
-                    aria-required="true"
-                    aria-label={"Đáp án câu " + (index + 1)}
-                    value={(question.options ?? []).join("\n")}
-                    onChange={(e) =>
-                      changeQuestion(index, { ...question, options: e.target.value.split("\n") })
-                    }
-                  />
-                  {inlineError(`question-${question.key}-options`)}
-                </label>
-              )}
-              <label className="jp-check">
-                <input
-                  type="checkbox"
-                  checked={question.required}
-                  onChange={(e) =>
-                    changeQuestion(index, { ...question, required: e.target.checked })
-                  }
-                />
-                Bắt buộc trả lời
-              </label>
-            </div>
-          ))}
-          <button
-            className="jp-button"
-            type="button"
-            data-job-field="screeningQuestions"
-            disabled={questions.length >= 10}
-            onClick={() =>
-              update({
-                screeningQuestions: [
-                  ...questions,
-                  { key: crypto.randomUUID(), type: "SHORT_TEXT", prompt: "", required: false },
-                ],
-              })
-            }
-          >
-            <Plus size={16} aria-hidden="true" />
-            Thêm câu hỏi ({questions.length}/10)
-          </button>
           {validationSummary()}
         </section>
       )}

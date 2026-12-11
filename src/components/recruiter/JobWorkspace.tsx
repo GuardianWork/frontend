@@ -90,7 +90,6 @@ const fieldLabels: Record<string, string> = {
   responsibility: "Người phụ trách",
   company: "Xác thực công ty",
   job: "Trạng thái tin",
-  screeningQuestions: "Câu hỏi sàng lọc",
   ...Object.fromEntries(textSections.map(([key, label]) => [key, label])),
 };
 function issueLabel(field: string, code: string) {
@@ -101,7 +100,6 @@ function issueLabel(field: string, code: string) {
     RANGE_INVALID: "khoảng lương chưa hợp lệ",
     WHOLE_NUMBER_REQUIRED: "lương VND phải là số nguyên",
     NOT_ALLOWED: "có thông tin không phù hợp với lựa chọn hiện tại",
-    AT_LEAST_TWO_OPTIONS: "cần ít nhất hai đáp án",
     COMPANY_NOT_VERIFIED: "công ty chưa được xác thực",
     COMPANY_SUSPENDED: "công ty đang bị tạm ngưng",
     RESPONSIBILITY_REQUIRED: "cần được phân công",
@@ -641,9 +639,7 @@ export function JobWorkspace({
                       onClick={(event) => continueStep(event.currentTarget.form)}
                     >
                       {step === 2
-                        ? content.headcount ||
-                          content.compensation ||
-                          content.screeningQuestions?.length
+                        ? content.headcount || content.compensation
                           ? "Lưu và xem trước"
                           : "Bỏ qua và xem trước"
                         : "Tiếp tục"}
