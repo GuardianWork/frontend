@@ -92,6 +92,31 @@ test("Staff requests the viewed revision explicitly and shows safe report text",
   expect(latest.reads).toBe(reads);
 });
 
+test("Staff completed report stays readable beside the review rail", async ({ page }, info) => {
+  const { api, latest, open } = await prepareDetail(page);
+  latest.scan = completedScan(api.review);
+  await open();
+  await page.getByRole("button", { name: "Phân tích JD bằng AI", exact: true }).click();
+  const report = page.locator(".staff-ai-report");
+  const summary = report.locator(":scope > summary");
+  await expect(summary).toBeVisible();
+  const summaryBox = await summary.boundingBox();
+  expect(summaryBox!.width).toBeGreaterThan(200);
+  expect(summaryBox!.height).toBeLessThan(50);
+  const footnote = page.locator(".staff-scan-footnote");
+  const footnoteBox = await footnote.boundingBox();
+  expect(footnoteBox!.y).toBeGreaterThanOrEqual(summaryBox!.y + summaryBox!.height);
+  await summary.press("Enter");
+  await expect(report).toHaveAttribute("open", "");
+  await expect(
+    report.getByText("Cần đối chiếu ngữ cảnh của mô tả trước khi đưa ra quyết định."),
+  ).toBeVisible();
+  await summary.press("Enter");
+  await expect(report).not.toHaveAttribute("open", "");
+  await summary.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath("completed-report-desktop.png") });
+});
+
 test("Staff uses the same POST to poll and stops at COMPLETED", async ({ page }) => {
   const { api, open } = await prepareDetail(page);
   let requests = 0;

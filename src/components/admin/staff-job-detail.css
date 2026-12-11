@@ -437,11 +437,8 @@
     flex-basis: 100%;
   }
   body[data-portal="staff"] main .staff-job-detail .staff-ai-report {
-    flex: 1;
+    flex: 1 1 100%;
     min-width: 0;
-  }
-  body[data-portal="staff"] main .staff-job-detail .staff-ai-report[open] {
-    flex-basis: 100%;
   }
   body[data-portal="staff"] main .staff-job-detail .staff-preliminary-review {
     margin: 0 24px 20px;
