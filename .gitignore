@@ -47,3 +47,9 @@ playwright-report/
 
 # Rendered demo videos and their raw recordings
 demo-output/
+
+# Demo TTS cache (re-downloads when missing)
+.demo-cache/
+
+# Local demo secrets (ElevenLabs key, production credentials)
+/.env.demo

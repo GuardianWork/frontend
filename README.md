@@ -262,13 +262,14 @@ Vite dùng cache riêng theo lệnh và chế độ chạy để `dev`, `dev:moc
 
 ## Quay video demo
 
-`scripts/demo/` quay video demo theo kịch bản bằng Playwright rồi nén bằng ffmpeg. Video dùng API mock trên cổng riêng `5199`, không đọc tài khoản hay dữ liệu thật, và không ảnh hưởng server dev đang chạy ở `5137`.
+`scripts/demo/` quay video demo theo kịch bản bằng Playwright rồi nén bằng ffmpeg. Mặc định chạy trên API mock riêng ở cổng `5199` (không đọc dữ liệu thật); bản bảo vệ quay trên server đã triển khai và hiện URL thật trong thanh địa chỉ. Kịch bản 28 shot và hướng dẫn giao từng phần cho agent nằm trong [`scripts/demo/README.md`](scripts/demo/README.md).
 
 ```sh
-npm run demo:login                 # quay flow đăng nhập (mặc định 1920x1080)
+# Mock: `npm run demo:part1` tự dựng stack và tự xác nhận email
+npm run demo:part1:prod            # production: đăng ký, chờ xác minh email, rồi quay tiếp
+npm run demo:login                 # quay flow đăng nhập
 DEMO_PORT=5299 npm run demo:login  # đổi cổng khi 5199 đang bận
-DEMO_WIDTH=1440 DEMO_HEIGHT=810 npm run demo:login  # bản 16:9 chữ to hơn cho màn nhỏ
-node scripts/demo/record.mjs login --keep-frames  # giữ frame gốc để encode lại
+node scripts/demo/record.mjs part1 --keep-frames  # giữ frame gốc
 ```
 
 - Khung hình được chụp qua CDP kèm mốc thời gian thật, nên video phát đúng tốc độ thao tác. Không dùng `recordVideo` của Playwright vì nó nén phiên dài về 25 fps và làm video chạy nhanh hơn thực tế.
@@ -279,7 +280,15 @@ node scripts/demo/record.mjs login --keep-frames  # giữ frame gốc để enco
 
 Thêm phụ đề cho flow mới (narration JSON + `cue`/`holdFor` + đăng ký `FLOWS`): xem [hướng dẫn từng bước](scripts/demo/README.md#thêm-phụ-đề-cho-flow-mới).
 
-Thêm flow mới bằng cách tạo `scripts/demo/flows/<ten>.mjs` export `meta` và `run({ page, baseUrl, clickHuman, typeHuman, moveTo, hold, holdFor, cue, startRecording })`, rồi đăng ký trong `FLOWS` ở `scripts/demo/record.mjs`. Gọi `startRecording()` sau khi trang đầu đã render để bỏ qua khung hình trắng. Chi tiết đầy đủ ở [`scripts/demo/README.md`](scripts/demo/README.md).
+Thêm flow mới bằng cách tạo `scripts/demo/flows/<ten>.mjs` export `meta` và `run({ page, baseUrl, staffBaseUrl, remote, startUrl, account, clickHuman, typeHuman, moveTo, hold, holdFor, cue, startRecording, pauseRecording, resumeRecording, signInAs, signOut, setOverlay, resetDemo })`, rồi đăng ký trong `FLOWS` ở `scripts/demo/record.mjs`. Gọi `startRecording()` sau khi trang đầu đã render để bỏ qua khung hình trắng. Template, checklist production và quy trình giao cho agent ở [`scripts/demo/README.md`](scripts/demo/README.md).
+
+Quay trên server đã chạy sẵn (staging/production) — truyền tài khoản qua biến môi trường:
+
+```sh
+DEMO_NO_SERVER=1 DEMO_BASE_URL=https://app.example.com \
+DEMO_USERNAME=demo_candidate DEMO_PASSWORD='...' \
+node scripts/demo/record.mjs login
+```
 
 Chạy thủ công (giữ server riêng, xem trình duyệt thao tác):
 

@@ -38,8 +38,41 @@ export const MOCK_ACCOUNTS = [
   },
 ];
 
-/** In-memory fixtures, available only through npm run dev:mock. */
-export function createMockApiServer() {
+/** A tiny one-page PDF used wherever a demo needs an uploaded document. */
+function mockCertificatePdf() {
+  const stream =
+    "BT /F1 16 Tf 50 760 Td (GUARDIANWORK - MOCK DOCUMENT ONLY) Tj ET\n" +
+    "BT /F1 11 Tf 50 730 Td (BUSINESS REGISTRATION CERTIFICATE - FICTIONAL SAMPLE) Tj ET\n" +
+    "BT /F1 11 Tf 50 700 Td (CONG TY TNHH GIAI PHAP ALPHA - 0101234567) Tj ET";
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    `<< /Length ${Buffer.byteLength(stream)} >>\nstream\n${stream}\nendstream`,
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets = [0];
+  for (const [index, object] of objects.entries()) {
+    offsets.push(Buffer.byteLength(pdf));
+    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+  }
+  const start = Buffer.byteLength(pdf);
+  pdf += `xref\n0 6\n0000000000 65535 f \n${offsets
+    .slice(1)
+    .map((offset) => `${String(offset).padStart(10, "0")} 00000 n `)
+    .join("\n")}\ntrailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${start}\n%%EOF`;
+  return pdf;
+}
+
+/**
+ * In-memory fixtures, available only through npm run dev:mock.
+ *
+ * `demo: true` starts the recording story empty (no pre-verified company) and
+ * exposes POST /api/mock/demo/reset so a take can begin from the same state
+ * every time. Tests keep the default fixtures.
+ */
+export function createMockApiServer({ demo = false } = {}) {
   const users = MOCK_ACCOUNTS.map((user) => ({
     ...user,
     emailVerified: true,
@@ -1249,23 +1282,25 @@ export function createMockApiServer() {
         summary: detail.summary,
       }));
   }
-  const companies = [
-    {
-      id: 101,
-      ownerId: 3,
-      name: "Công ty TNHH Giải Pháp Alpha",
-      taxCode: "0101234567",
-      email: "contact@alpha.example.test",
-      registrationCertificateUrl: "http://localhost:5137/api/mock/certificate.pdf",
-      verificationStatus: "PENDING",
-      rejectionReason: null,
-      version: 0,
-      createdAt: "2026-10-19T02:00:00Z",
-      updatedAt: "2026-10-19T02:00:00Z",
-      verifiedAt: null,
-      verifiedBy: null,
-    },
-  ];
+  const companies = demo
+    ? []
+    : [
+        {
+          id: 101,
+          ownerId: 3,
+          name: "Công ty TNHH Giải Pháp Alpha",
+          taxCode: "0101234567",
+          email: "contact@alpha.example.test",
+          registrationCertificateUrl: "http://localhost:5137/api/mock/certificate.pdf",
+          verificationStatus: "PENDING",
+          rejectionReason: null,
+          version: 0,
+          createdAt: "2026-10-19T02:00:00Z",
+          updatedAt: "2026-10-19T02:00:00Z",
+          verifiedAt: null,
+          verifiedBy: null,
+        },
+      ];
   function userDto(user) {
     const { password, emailVerified, phone, ...dto } = user;
     return dto;
@@ -1299,28 +1334,28 @@ export function createMockApiServer() {
       });
       res.end(JSON.stringify({ status, message, data }));
     };
+    if (demo && req.method === "POST" && path === "/api/mock/demo/reset") {
+      // The recording story starts with no company: the owner submits the first
+      // dossier on camera, so the Staff queue must not contain a seeded one.
+      companies.length = 0;
+      send(200, "Demo story reset", { companies: companies.length });
+      return;
+    }
     if (req.method === "GET" && path === "/api/mock/certificate.pdf") {
-      const stream = "BT /F1 16 Tf 50 760 Td (GUARDIANWORK - MOCK DOCUMENT ONLY) Tj ET";
-      const objects = [
-        "<< /Type /Catalog /Pages 2 0 R >>",
-        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
-        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-        `<< /Length ${Buffer.byteLength(stream)} >>\nstream\n${stream}\nendstream`,
-      ];
-      let pdf = "%PDF-1.4\n";
-      const offsets = [0];
-      for (const [index, object] of objects.entries()) {
-        offsets.push(Buffer.byteLength(pdf));
-        pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
-      }
-      const start = Buffer.byteLength(pdf);
-      pdf += `xref\n0 6\n0000000000 65535 f \n${offsets
-        .slice(1)
-        .map((offset) => `${String(offset).padStart(10, "0")} 00000 n `)
-        .join("\n")}\ntrailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${start}\n%%EOF`;
       res.writeHead(200, { "Content-Type": "application/pdf" });
-      res.end(pdf);
+      res.end(mockCertificatePdf());
+      return;
+    }
+    // Staff evidence download. The dossier points at this path so the detail
+    // page renders a real download instead of "no document link".
+    const evidenceRoute = /^\/api\/company-verification-documents\/([\w-]+)\/?$/.exec(path);
+    if (req.method === "GET" && evidenceRoute) {
+      res.writeHead(200, {
+        "Content-Type": "application/pdf",
+        "Content-Disposition":
+          "attachment; filename=\"giay-dang-ky-doanh-nghiep.pdf\"; filename*=UTF-8''gi%E1%BA%A5y-%C4%91%C4%83ng-k%C3%BD-doanh-nghi%E1%BB%87p.pdf",
+      });
+      res.end(mockCertificatePdf());
       return;
     }
     let body = {};
@@ -2865,7 +2900,9 @@ export function createMockApiServer() {
         name: body.name,
         taxCode: body.taxCode,
         email: user.email,
-        registrationCertificateUrl: "http://localhost:5137/api/mock/certificate.pdf",
+        registrationCertificateUrl: demo
+          ? "/api/company-verification-documents/demo-alpha-0101234567"
+          : "http://localhost:5137/api/mock/certificate.pdf",
         verificationStatus: "PENDING",
         rejectionReason: null,
         version: 0,
