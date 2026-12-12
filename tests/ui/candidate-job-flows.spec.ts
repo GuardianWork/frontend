@@ -1,5 +1,41 @@
 import { test, expect, login } from "./fixtures";
 
+test("candidate controls show a single focus ring", async ({ page }) => {
+  await login(page, "candidate_demo");
+  for (const [route, role, name] of [
+    ["/can/jobs", "textbox", "Vị trí, kỹ năng hoặc công ty"],
+    ["/can/companies", "searchbox", "Tìm công ty"],
+    ["/can/applied", "searchbox", "Tìm theo tên công việc hoặc công ty"],
+    ["/can/profile", "textbox", "Kỹ năng chuyên môn"],
+  ] as const) {
+    await page.goto(route, { waitUntil: "domcontentloaded" });
+    if (route === "/can/profile") {
+      await page.getByRole("button", { name: "Chỉnh sửa hồ sơ", exact: true }).click();
+    }
+    const field = page.getByRole(role, { name });
+    await field.click();
+    await expect(field).toHaveCSS("outline-style", "none");
+    await expect(field.locator("..")).not.toHaveCSS("box-shadow", "none");
+
+    if (route === "/can/applied") {
+      await page.keyboard.press("Shift+Tab");
+      const status = page.getByRole("combobox", { name: "Lọc theo trạng thái" });
+      await expect(status).toBeFocused();
+      await expect(status).toHaveCSS("outline-style", "none");
+      await expect(status).not.toHaveCSS("box-shadow", "none");
+    }
+
+    if (route === "/can/jobs") {
+      await page.keyboard.press("Tab");
+      const location = page.getByRole("combobox", { name: "Địa điểm" });
+      await expect(location).toBeFocused();
+      await expect(location).toHaveCSS("outline-style", "none");
+      await expect(location.locator("..")).not.toHaveCSS("box-shadow", "none");
+      await expect(field.locator("..")).toHaveCSS("box-shadow", "none");
+    }
+  }
+});
+
 test("saved jobs keep live postings, retire removed ones and unsave in place", async ({ page }) => {
   await login(page, "candidate_demo");
   await page.goto("/can/saved", { waitUntil: "domcontentloaded" });

@@ -285,7 +285,7 @@ function CompanyMembersPage() {
         />
       )}
       {owner && (
-        <section aria-label="Danh sách thành viên công ty" aria-busy={loading}>
+        <section id="company-members" aria-label="Danh sách thành viên công ty" aria-busy={loading}>
           <h2 className="mb-4 text-xl font-semibold">
             Thành viên ({loading || error ? "…" : total})
           </h2>

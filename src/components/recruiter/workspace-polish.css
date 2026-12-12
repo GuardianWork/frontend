@@ -405,6 +405,10 @@
   min-height: 44px;
   padding: 8px;
 }
+/* The member search label draws the focus outline around the icon and input. */
+#company-members .list-search-field input:focus-visible {
+  outline: none;
+}
 .recruiter-workspace .recruiter-members-table td {
   vertical-align: top;
 }
