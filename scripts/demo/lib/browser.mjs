@@ -126,25 +126,38 @@ export async function waitForHttp(url, { timeoutMs = 90_000 } = {}) {
  * dedicated port means the demo never reuses a developer's real-backend server
  * (which would show real accounts and fail on mock credentials).
  */
-export async function ensureMockServer({ baseUrl, cwd, port }) {
+export async function ensureMockServer({
+  baseUrl,
+  staffBaseUrl,
+  cwd,
+  port,
+  staffPort,
+  demo = false,
+}) {
   if (await waitForHttp(baseUrl, { timeoutMs: 800 })) {
     throw new Error(
       `Port ${port} is already in use. Free it before recording (DEMO_PORT overrides the port).`,
     );
   }
-  const child = spawn(process.execPath, ["scripts/dev-mock.mjs"], {
+  const child = spawn(process.execPath, ["scripts/dev-mock.mjs", ...(demo ? ["--demo"] : [])], {
     cwd,
     stdio: ["ignore", "ignore", "inherit"],
     detached: true,
-    env: { ...process.env, PUBLIC_FRONTEND_PORT: String(port) },
+    env: {
+      ...process.env,
+      PUBLIC_FRONTEND_PORT: String(port),
+      ...(demo ? { STAFF_FRONTEND_PORT: String(staffPort) } : {}),
+    },
   });
   const ready = await waitForHttp(baseUrl, { timeoutMs: 120_000 });
-  if (!ready) {
+  const staffReady = demo ? await waitForHttp(staffBaseUrl, { timeoutMs: 120_000 }) : true;
+  if (!ready || !staffReady) {
     child.kill("SIGTERM");
-    throw new Error(`Mock dev server did not start at ${baseUrl}`);
+    throw new Error(`Mock dev server did not start at ${ready ? staffBaseUrl : baseUrl}`);
   }
   return {
     baseUrl,
+    staffBaseUrl: demo ? staffBaseUrl : null,
     started: true,
     stop: async () => {
       try {
@@ -180,13 +193,21 @@ export async function startScreencast(page, dir, { width, height, quality = 88 }
   let index = 0;
   let pending = Promise.resolve();
   let firstFrameWall = 0;
+  // A pause removes the wall time it covers, so a break between shots does not
+  // freeze the last frame on screen for the length of the break.
+  let pausedAt = null;
+  let offsetSeconds = 0;
 
   const onFrame = ({ data, metadata, sessionId }) => {
-    if (!firstFrameWall) firstFrameWall = Date.now();
-    const file = path.join(dir, `f-${String(index++).padStart(6, "0")}.jpg`);
-    frames.push({ file, ts: metadata.timestamp });
+    const recording = pausedAt === null;
+    if (recording && !firstFrameWall) firstFrameWall = Date.now();
+    let file = null;
+    if (recording) {
+      file = path.join(dir, `f-${String(index++).padStart(6, "0")}.jpg`);
+      frames.push({ file, ts: metadata.timestamp + offsetSeconds });
+    }
     pending = pending.then(async () => {
-      await writeFile(file, Buffer.from(data, "base64")).catch(() => {});
+      if (file) await writeFile(file, Buffer.from(data, "base64")).catch(() => {});
       await client.send("Page.screencastFrameAck", { sessionId }).catch(() => {});
     });
   };
@@ -204,6 +225,15 @@ export async function startScreencast(page, dir, { width, height, quality = 88 }
     frames,
     get firstFrameWall() {
       return firstFrameWall;
+    },
+    pause() {
+      if (pausedAt === null) pausedAt = Date.now();
+    },
+    resume() {
+      if (pausedAt === null) return;
+      // Pull later frames back by the break: the video must not contain the pause.
+      offsetSeconds -= (Date.now() - pausedAt) / 1000;
+      pausedAt = null;
     },
     stop: async () => {
       client.off("Page.screencastFrame", onFrame);
