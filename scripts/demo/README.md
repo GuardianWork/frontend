@@ -113,7 +113,7 @@ DEMO_COMPANY_TAX_CODE=0101234567
 Lưu ý khi quay thật:
 
 - `DEMO_API_URL` là origin API (không cần `/api`). Recorder đăng nhập ở phía Node nên không phụ thuộc CORS của portal.
-- `DEMO_REGISTER_EMAIL` phải là hộp thư nhóm mở được: production gửi mã xác minh tới đó trong lúc flow đang tạm dừng. Để trống `DEMO_REGISTER_USERNAME` cho recorder tự sinh tên duy nhất; đặt cố định sẽ gặp `409` ở lần quay sau.
+- `DEMO_REGISTER_EMAIL` phải là hộp thư nhóm mở được: production gửi mã xác minh tới đó trong lúc flow đang tạm dừng. Email cố định được thêm plus-tag mỗi take (`minh+demo+<stamp>@…`) để không trùng; hộp thư không hỗ trợ plus addressing thì đặt `DEMO_REGISTER_EMAIL_UNIQUE=0` và dùng địa chỉ riêng. Để trống `DEMO_REGISTER_USERNAME` cho recorder tự sinh tên duy nhất; đặt cố định sẽ gặp `409` ở lần quay sau.
 - Trong lúc chờ, chỉ nhập mã trong terminal; không bấm vào cửa sổ Chromium. Chạy headless hay headed đều được.
 - Không muốn bước nhập mã: xác minh tài khoản bằng DB (`UPDATE users SET email_verified=true WHERE username='…'`) rồi đặt `DEMO_SKIP_EMAIL_VERIFICATION=1`. Nếu tài khoản thật sự chưa xác minh, 01B sẽ dừng với thông báo rõ.
 - Máy chạy không có terminal (CI/agent) thì đặt `DEMO_EMAIL_CODE`; giá trị này chỉ dùng cho lần xác nhận kế tiếp.
@@ -575,6 +575,7 @@ Không có giới hạn dung lượng cứng. Nếu sau này cần chặn trong 
 | `DEMO_SKIP_EMAIL_VERIFICATION` | (tắt) | `1` = không gửi/hỏi mã; dùng khi tài khoản đã xác minh bằng DB hoặc kênh khác |
 | `DEMO_REGISTER_USERNAME` | tự sinh `minh_demo_<stamp>` | tên đăng nhập cố định cho phần 1 (dễ trùng, gây `409`) |
 | `DEMO_REGISTER_EMAIL` | `minh.<stamp>@demo.guardwork.test` | email đăng ký; production phải là hộp thư nhóm |
+| `DEMO_REGISTER_EMAIL_UNIQUE` | `1` | thêm plus-tag `<stamp>` vào email cố định để không trùng; đặt `0` nếu hộp thư không hỗ trợ |
 | `DEMO_REGISTER_PASSWORD` | `GuardWork123!` | mật khẩu tài khoản tạo ở phần 1A |
 | `DEMO_REGISTER_LAST_NAME` / `..._FIRST_NAME` | `Lê` / `Minh` | họ tên hiển thị của Minh |
 | `DEMO_HEADED`    | (tắt)                     | `1` = hiện cửa sổ Chromium    |
