@@ -262,14 +262,22 @@
 .workspace-data-table caption {
   text-align: left;
 }
+/* These search controls already show focus on the wrapper or the filter itself. */
 .workspace-page
-  :is(
-    input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
-    select,
-    textarea
+  :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea):not(
+    :where(
+      .career-search *,
+      .company-index-hero__search input,
+      .my-jobs-search__field input,
+      .my-jobs-status-select__input
+    )
   ):focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
+}
+/* The skills editor draws its ring around the input and selected skills together. */
+#profile-skill-input:focus-visible {
+  outline: none;
 }
 .workspace-page :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select) {
   min-width: 0;

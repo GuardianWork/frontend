@@ -29,6 +29,21 @@ async function ownerPage(page: Page) {
   await page.goto("/rec/members", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("button", { name: "Tạo lời mời", exact: true })).toBeEnabled();
 }
+
+test("company member search shows one focus outline around the field", async ({ page }) => {
+  await ownerPage(page);
+  const search = page.getByRole("searchbox", { name: "Tìm tên hoặc email trong trang hiện tại" });
+  await search.click();
+  await expect(search).toHaveCSS("outline-style", "none");
+  await expect(search.locator("..")).toHaveCSS("outline-style", "solid");
+  await page.keyboard.press("Shift+Tab");
+  await expect(search.locator("..")).toHaveCSS("outline-style", "none");
+  await page.keyboard.press("Tab");
+  await expect(search).toBeFocused();
+  await expect(search).toHaveCSS("outline-style", "none");
+  await expect(search.locator("..")).toHaveCSS("outline-style", "solid");
+});
+
 const invitation = {
   id: 17,
   email: "invitee@example.test",
