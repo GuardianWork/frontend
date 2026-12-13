@@ -7,6 +7,7 @@
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { COPY, ascii } from "../fixtures/copy.mjs";
 
 const CACHE_DIR = path.join(process.cwd(), ".demo-cache/assets");
 
@@ -47,29 +48,36 @@ function textPdf(lines) {
   return Buffer.from(pdf, "latin1");
 }
 
-const CERTIFICATE_LINES = [
-  { text: "GUARDIANWORK MOCK DOCUMENT ONLY", size: 10, y: 800 },
-  { text: "SOCIALIST REPUBLIC OF VIETNAM", size: 13, y: 728 },
-  { text: "BUSINESS REGISTRATION CERTIFICATE", size: 18, y: 696 },
-  { text: "------------------------------------------------------------", size: 11, y: 676 },
-  { text: "Enterprise name: CONG TY TNHH GIAI PHAP ALPHA", size: 12, y: 632 },
-  { text: "International name: ALPHA SOLUTIONS COMPANY LIMITED", size: 12, y: 610 },
-  { text: "Enterprise code: 0101234567", size: 12, y: 588 },
-  { text: "Registered office: 18 Ly Thuong Kiet, Hoan Kiem, Ha Noi", size: 12, y: 566 },
-  { text: "Legal representative: LE MINH", size: 12, y: 544 },
-  { text: "Position: General Director", size: 12, y: 522 },
-  { text: "Registered business line: software development and IT services", size: 12, y: 500 },
-  { text: "Registration date: 19 October 2026", size: 12, y: 478 },
-  { text: "Issued by: Hanoi Authority for Planning and Investment", size: 12, y: 456 },
-  { text: "------------------------------------------------------------", size: 11, y: 420 },
-  { text: "Fictional document generated for the GuardianWork demo.", size: 10, y: 392 },
-  { text: "It has no legal value and does not belong to a real company.", size: 10, y: 374 },
-];
+/** Certificate text; company facts come from the shared demo copy. */
+function certificateLines() {
+  return [
+    { text: "GUARDIANWORK MOCK DOCUMENT ONLY", size: 10, y: 800 },
+    { text: "SOCIALIST REPUBLIC OF VIETNAM", size: 13, y: 728 },
+    { text: "BUSINESS REGISTRATION CERTIFICATE", size: 18, y: 696 },
+    { text: "------------------------------------------------------------", size: 11, y: 676 },
+    { text: `Enterprise name: ${ascii(COPY.company.name).toUpperCase()}`, size: 12, y: 632 },
+    { text: "International name: ALPHA SOLUTIONS COMPANY LIMITED", size: 12, y: 610 },
+    { text: `Enterprise code: ${COPY.company.taxCode}`, size: 12, y: 588 },
+    { text: `Registered office: ${ascii(COPY.company.workAddress)}`, size: 12, y: 566 },
+    {
+      text: `Legal representative: ${ascii(COPY.person.fullName).toUpperCase()}`,
+      size: 12,
+      y: 544,
+    },
+    { text: "Position: General Director", size: 12, y: 522 },
+    { text: "Registered business line: software development and IT services", size: 12, y: 500 },
+    { text: "Registration date: 19 October 2026", size: 12, y: 478 },
+    { text: "Issued by: Hanoi Authority for Planning and Investment", size: 12, y: 456 },
+    { text: "------------------------------------------------------------", size: 11, y: 420 },
+    { text: "Fictional document generated for the GuardianWork demo.", size: 10, y: 392 },
+    { text: "It has no legal value and does not belong to a real company.", size: 10, y: 374 },
+  ];
+}
 
 /** Returns the certificate PDF path, generating it on first use. */
 export async function companyCertificatePdf() {
   await mkdir(CACHE_DIR, { recursive: true });
   const file = path.join(CACHE_DIR, "giay-dang-ky-doanh-nghiep.pdf");
-  await writeFile(file, textPdf(CERTIFICATE_LINES));
+  await writeFile(file, textPdf(certificateLines()));
   return file;
 }

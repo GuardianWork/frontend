@@ -336,6 +336,8 @@ scripts/demo/
     overlay.mjs       thanh địa chỉ + nhãn vai/tình huống vẽ đè lên trang
     roles.mjs         đăng nhập ngầm theo vai và chọn tài khoản đại diện còn trống
     assets.mjs        sinh giấy đăng ký doanh nghiệp mô phỏng để tải lên
+  fixtures/
+    copy.mjs          chuỗi dùng chung: công ty, người, nhãn vai, ghi chú demo
   sql/
     reset-demo-company.sql  trả tài khoản demo về "chưa có công ty" trên DB
   recording-script.md   kịch bản 28 shot kèm lời đọc (nguồn chuẩn)
@@ -444,6 +446,13 @@ Thêm script npm: `"demo:part2": "node scripts/demo/record.mjs part2-members-job
 Vai có sẵn trong `lib/roles.mjs`: `candidate`, `recruiter`, `employer` (chưa có công ty), `owner`, `staff`. Trên mock: `candidate_demo`, `recruiter_demo`, `owner_demo`, `admin_demo` / `Guardian123!`. Trên production: xem mục production phía trên và pool `DEMO_EMPLOYER_USERNAMES`.
 
 Nhãn overlay nên bám đúng cột "Vai" và "Tình huống" trong script, ví dụ `role: "Vai: Chủ sở hữu"`, `scenario: "Tình huống 2 · Rút đơn"`. Thanh địa chỉ do `lib/overlay.mjs` tự vẽ, không cần làm gì thêm.
+
+Chuỗi phải khớp giữa các phần (tên công ty, tên người, nhãn vai, ghi chú demo) đặt trong `fixtures/copy.mjs` và import, đừng hardcode lại trong flow:
+
+```js
+import { COPY } from "../fixtures/copy.mjs";
+await setOverlay({ role: COPY.roles.employer, scenario: COPY.scenarios.submitDossier });
+```
 
 Quy tắc để video không flaky:
 

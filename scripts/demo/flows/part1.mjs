@@ -15,6 +15,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { createInterface } from "node:readline/promises";
 import path from "node:path";
+import { COPY } from "../fixtures/copy.mjs";
 import { apiBaseUrl, login } from "../lib/roles.mjs";
 import { companyCertificatePdf } from "../lib/assets.mjs";
 
@@ -53,18 +54,11 @@ function uniqueEmail(base) {
 }
 
 const ACCOUNT = {
-  lastName: process.env.DEMO_REGISTER_LAST_NAME ?? "Lê",
-  firstName: process.env.DEMO_REGISTER_FIRST_NAME ?? "Minh",
+  lastName: COPY.person.lastName,
+  firstName: COPY.person.firstName,
   username: (process.env.DEMO_REGISTER_USERNAME ?? `minh_demo_${STAMP}`).toLowerCase(),
   email: uniqueEmail(process.env.DEMO_REGISTER_EMAIL ?? `minh.${STAMP}@demo.guardwork.test`),
   password: process.env.DEMO_REGISTER_PASSWORD ?? "GuardWork123!",
-};
-
-const COMPANY = {
-  name: process.env.DEMO_COMPANY_NAME ?? "Công ty TNHH Giải Pháp Alpha",
-  taxCode: process.env.DEMO_COMPANY_TAX_CODE ?? "0101234567",
-  submitterPosition: "Tổng Giám đốc",
-  workAddress: "Số 18 Lý Thường Kiệt, Phường Hàng Bài, Quận Hoàn Kiếm, Hà Nội",
 };
 
 /** Hands the generated account to the operator (and to a later replay). */
@@ -96,7 +90,7 @@ async function waitForVerifiedEmail(apiBase, remote) {
     await fetch(`${apiBase}/me/email-verification/confirm`, {
       method: "POST",
       headers: { ...auth, "Content-Type": "application/json" },
-      body: JSON.stringify({ emailSecret: "012345" }),
+      body: JSON.stringify({ emailSecret: COPY.mock.emailCode }),
     });
     return;
   }
@@ -199,8 +193,8 @@ export async function run({
     { timeout: 30_000 },
   );
   await setOverlay({
-    role: "Vai: Minh · Đăng ký",
-    note: "Hệ thống đã triển khai · Dữ liệu demo",
+    role: COPY.roles.register,
+    note: COPY.notes.deployed,
   });
   await startRecording();
   await cue("s01a");
@@ -255,7 +249,7 @@ export async function run({
   await resumeRecording();
 
   // ── Shot 01B · first login and workspace switch ───────────────────────
-  await setOverlay({ role: "Vai: Minh · Người tìm việc → Nhà tuyển dụng" });
+  await setOverlay({ role: COPY.roles.candidate });
   await cue("s01b");
   await page.goto(`${baseUrl}/login?role=candidate`, { waitUntil: "domcontentloaded" });
   await page.getByRole("heading", { name: "Đăng nhập GuardianWork" }).waitFor();
@@ -273,7 +267,7 @@ export async function run({
 
   // The footer link carries the aria-label "Chuyển phân hệ"; after the switch the
   // same slot returns to the job workspace, which is what shot 01B keeps on screen.
-  await setOverlay({ role: "Vai: Minh · Nhà tuyển dụng" });
+  await setOverlay({ role: COPY.roles.recruiter });
   await clickHuman(page, page.getByRole("link", { name: "Chuyển phân hệ" }));
   await page.waitForURL((url) => url.pathname.startsWith("/rec"), { timeout: 30_000 });
   try {
@@ -301,19 +295,19 @@ export async function run({
     timeout: remote ? 20_000 : 10_000,
   });
   await setOverlay({
-    role: "Vai: Minh · Đại diện doanh nghiệp",
-    scenario: "Doanh nghiệp gửi hồ sơ xác minh",
+    role: COPY.roles.employer,
+    scenario: COPY.scenarios.submitDossier,
   });
   await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
   await hold(500);
   await cue("s02");
 
-  await typeHuman(page.locator('input[name="companyName"]'), COMPANY.name, { delay: 26 });
-  await typeHuman(page.locator('input[name="taxCode"]'), COMPANY.taxCode, { delay: 40 });
-  await typeHuman(page.locator('input[name="submitterPosition"]'), COMPANY.submitterPosition, {
+  await typeHuman(page.locator('input[name="companyName"]'), COPY.company.name, { delay: 26 });
+  await typeHuman(page.locator('input[name="taxCode"]'), COPY.company.taxCode, { delay: 40 });
+  await typeHuman(page.locator('input[name="submitterPosition"]'), COPY.company.submitterPosition, {
     delay: 30,
   });
-  await typeHuman(page.locator('textarea[name="workAddress"]'), COMPANY.workAddress, {
+  await typeHuman(page.locator('textarea[name="workAddress"]'), COPY.company.workAddress, {
     delay: 18,
   });
 
@@ -371,7 +365,7 @@ export async function run({
     })
     .catch(() => {});
   await hold(600);
-  await page.getByText(COMPANY.name, { exact: false }).first().waitFor();
+  await page.getByText(COPY.company.name, { exact: false }).first().waitFor();
   await holdFor("s02", 2_200);
 
   // ── Shot 03 · Staff reviewer ──────────────────────────────────────────
@@ -380,13 +374,13 @@ export async function run({
   await signInAs("staff");
   await page.goto(`${staffBaseUrl}/staff/verifications`, { waitUntil: "domcontentloaded" });
   await page.getByRole("heading", { name: "Hồ sơ xác minh công ty" }).waitFor();
-  const companyLink = page.getByRole("link", { name: COMPANY.name, exact: true });
+  const companyLink = page.getByRole("link", { name: COPY.company.name, exact: true });
   await companyLink.waitFor();
   await resumeRecording();
 
   await setOverlay({
-    role: "Vai: Nhân viên nền tảng",
-    scenario: "Kiểm duyệt hồ sơ doanh nghiệp",
+    role: COPY.roles.staff,
+    scenario: COPY.scenarios.reviewDossier,
   });
   await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
   await hold(400);
