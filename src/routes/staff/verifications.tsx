@@ -279,7 +279,6 @@ export function AdminVerificationsPage({ companyId = null }: { companyId?: numbe
           <div className="admin-page-heading">
             <div>
               <h1>Hồ sơ xác minh công ty</h1>
-              <p>Xem hồ sơ doanh nghiệp và xử lý yêu cầu đang chờ duyệt.</p>
             </div>
             <button
               type="button"

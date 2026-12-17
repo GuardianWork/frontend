@@ -180,7 +180,7 @@ export function CompaniesView({ workspace = false }: { workspace?: boolean }) {
           <div className="career-container">
             <div className="company-index-hero__intro">
               <h1>{dict.companyReview.directoryTitle}</h1>
-              <p>{dict.companyReview.directoryIntro}</p>
+              {!workspace && <p>{dict.companyReview.directoryIntro}</p>}
             </div>
 
             <div className="company-index-hero__search">

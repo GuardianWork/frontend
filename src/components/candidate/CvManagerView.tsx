@@ -299,11 +299,6 @@ export function CvManagerView() {
         <header className="workspace-heading">
           <div>
             <h1>{en ? "Manage your CVs" : "Quản lý hồ sơ xin việc"}</h1>
-            <p>
-              {en
-                ? "Upload, view, and download the CVs you use when applying."
-                : "Tải lên, xem và tải xuống các hồ sơ dùng khi ứng tuyển."}
-            </p>
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -372,9 +367,6 @@ export function CvManagerView() {
                 <h2 id="cv-list-title" className="text-base font-bold text-ink">
                   Danh sách hồ sơ
                 </h2>
-                <p className="mt-0.5 text-xs text-ink-3">
-                  Hồ sơ mặc định được đưa lên đầu danh sách.
-                </p>
               </div>
               <span className="shrink-0 text-xs font-semibold text-ink-2">
                 {cvs.length}/{MAX_CV_COUNT} tệp
@@ -533,11 +525,6 @@ export function CvManagerView() {
                   />
                 ))}
               </div>
-              <p className="mt-2 text-xs leading-5 text-ink-3">
-                {atLimit
-                  ? "Đã đạt giới hạn. Vui lòng xóa bớt hồ sơ cũ để tải lên tệp mới."
-                  : `Bạn còn ${MAX_CV_COUNT - cvs.length} chỗ trống.`}
-              </p>
             </section>
 
             <section className="rounded-xl border border-rule bg-paper p-5">
@@ -546,8 +533,8 @@ export function CvManagerView() {
                 <li className="flex gap-2.5">
                   <Star size={17} className="mt-1 shrink-0 text-accent" aria-hidden="true" />
                   <span>
-                    <strong className="text-ink">Mặc định:</strong> hồ sơ đầu tiên tải lên sẽ tự
-                    động là hồ sơ mặc định và được đính kèm khi bạn ứng tuyển.
+                    <strong className="text-ink">Mặc định:</strong> khi ứng tuyển, bạn có thể đổi hồ
+                    sơ đã chọn sẵn. Hồ sơ đầu tiên bạn tải lên là hồ sơ mặc định.
                   </span>
                 </li>
                 <li className="flex gap-2.5">
@@ -560,8 +547,7 @@ export function CvManagerView() {
                 <li className="flex gap-2.5">
                   <FileText size={17} className="mt-1 shrink-0 text-accent" aria-hidden="true" />
                   <span>
-                    <strong className="text-ink">Định dạng:</strong> PDF, DOC hoặc DOCX. Hệ thống
-                    kiểm tra cả nội dung tệp, không chỉ phần mở rộng.
+                    <strong className="text-ink">Định dạng:</strong> PDF, DOC hoặc DOCX.
                   </span>
                 </li>
               </ul>

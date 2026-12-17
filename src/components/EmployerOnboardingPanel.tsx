@@ -8,19 +8,13 @@ import { useAuthUser } from "@/hooks/useAuthUser";
 const copy = {
   COMPANY_ACTION_REQUIRED: [
     "Kết nối với công ty của bạn",
-    "Tạo hồ sơ công ty để bắt đầu tuyển dụng hoặc xem lời mời tham gia một công ty có sẵn.",
+    "Tạo hồ sơ công ty hoặc nhận lời mời từ công ty của bạn.",
   ],
-  PENDING: [
-    "Hồ sơ công ty đang chờ duyệt",
-    "Hồ sơ đã được gửi. Bạn có thể xem lại hồ sơ và tải lại trạng thái để kiểm tra kết quả xét duyệt.",
-  ],
-  REJECTED: [
-    "Hồ sơ công ty cần bổ sung",
-    "Chủ sở hữu có thể xem lý do, cập nhật thông tin và gửi lại hồ sơ để được xét duyệt.",
-  ],
+  PENDING: ["Hồ sơ công ty đang chờ duyệt", "Bạn không cần gửi lại hồ sơ."],
+  REJECTED: ["Hồ sơ công ty cần bổ sung", "Chủ sở hữu có thể xem lý do, sửa hồ sơ và gửi lại."],
   VERIFIED: [
     "Công ty đã được xác minh",
-    "Quyền truy cập tuyển dụng được cấp theo vai trò thành viên công ty của bạn.",
+    "Quyền tuyển dụng tùy thuộc vào vai trò của bạn trong công ty.",
   ],
 };
 
@@ -36,7 +30,7 @@ export function EmployerOnboardingPanel() {
   const [title, description] = suspended
     ? [
         "Công ty đã bị tạm ngưng hoạt động",
-        "Hoạt động tuyển dụng đang bị khóa. Chủ sở hữu có thể xem hồ sơ công ty và liên hệ bộ phận hỗ trợ để được hướng dẫn.",
+        "Công ty tạm thời không thể tuyển dụng. Chủ sở hữu có thể xem hồ sơ và liên hệ hỗ trợ.",
       ]
     : copy[stage];
 
@@ -77,10 +71,7 @@ export function EmployerOnboardingPanel() {
       {stage === "PENDING" && !suspended && (
         <div className="text-sm leading-6 text-charcoal-83">
           <h2 className="font-semibold text-charcoal-text">Trong lúc chờ xét duyệt</h2>
-          <p className="mt-2">
-            Bạn chưa cần gửi lại hồ sơ. Chuẩn bị chức danh, mô tả công việc, yêu cầu và quyền lợi để
-            tạo tin khi công ty được xác thực.
-          </p>
+          <p className="mt-2">Bạn có thể soạn trước mô tả công việc, yêu cầu và quyền lợi.</p>
         </div>
       )}
       {notice && (

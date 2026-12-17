@@ -66,9 +66,6 @@ function CandidateIndexPage() {
             <h1 className="text-3xl md:text-3xl font-bold text-charcoal-text tracking-tight mb-2">
               Không gian ứng viên
             </h1>
-            <p className="text-base text-charcoal-83 max-w-2xl">
-              Chuẩn bị hồ sơ, tìm vị trí phù hợp và kiểm tra thông tin trước khi ứng tuyển.
-            </p>
           </div>
 
           <div className="flex items-center gap-3">
@@ -92,15 +89,13 @@ function CandidateIndexPage() {
         ))}
       </div>
       <p className="workspace-inline-note">
-        Số liệu được cập nhật từ tài khoản của bạn.{" "}
         <Link to="/can/applied" className="font-semibold underline underline-offset-2">
           Xem đơn ứng tuyển
         </Link>{" "}
-        hoặc{" "}
+        ·{" "}
         <Link to="/can/saved" className="font-semibold underline underline-offset-2">
-          việc đã lưu
+          Việc đã lưu
         </Link>
-        .
       </p>
       {/* Working destinations */}
       <div className="workspace-shortcuts mb-8">
@@ -110,12 +105,9 @@ function CandidateIndexPage() {
               <JobIcon size={24} />
             </div>
             <h3 className="font-bold text-lg text-charcoal-text mb-2">Tìm việc đa ngành</h3>
-            <p className="text-sm text-charcoal-83 leading-relaxed mb-4">
-              So sánh vị trí, mức lương, địa điểm và yêu cầu tuyển dụng.
-            </p>
           </div>
           <div className="text-sm font-bold text-primary flex items-center gap-1 group-hover:underline">
-            <span>Khám phá vị trí đang tuyển</span>
+            <span>Xem việc đang tuyển</span>
             <ArrowRightIcon size={16} />
           </div>
         </Link>
@@ -126,12 +118,9 @@ function CandidateIndexPage() {
               <LegalReferenceIcon size={24} />
             </div>
             <h3 className="font-bold text-lg text-charcoal-text mb-2">AI Legal Copilot</h3>
-            <p className="text-sm text-charcoal-83 leading-relaxed mb-4">
-              Đặt câu hỏi về luật lao động và nhận câu trả lời tham khảo kèm trích dẫn nguồn.
-            </p>
           </div>
           <div className="text-sm font-bold text-primary flex items-center gap-1 group-hover:underline">
-            <span>Hỏi đáp cùng AI Pháp lý</span>
+            <span>Hỏi về luật lao động</span>
             <ArrowRightIcon size={16} />
           </div>
         </Link>
@@ -141,13 +130,10 @@ function CandidateIndexPage() {
             <div className="text-primary mb-3">
               <CandidateProfileIcon size={24} />
             </div>
-            <h3 className="font-bold text-lg text-charcoal-text mb-2">Hồ Sơ Năng Lực Của Bạn</h3>
-            <p className="text-sm text-charcoal-83 leading-relaxed mb-4">
-              Cập nhật thông tin liên hệ, kinh nghiệm, học vấn và CV phù hợp với vị trí.
-            </p>
+            <h3 className="font-bold text-lg text-charcoal-text mb-2">Hồ sơ cá nhân</h3>
           </div>
           <div className="text-sm font-bold text-primary flex items-center gap-1 group-hover:underline">
-            <span>Quản lý hồ sơ{user?.firstName ? ` của ${user.firstName}` : " của bạn"}</span>
+            <span>Cập nhật hồ sơ</span>
             <ArrowRightIcon size={16} />
           </div>
         </Link>

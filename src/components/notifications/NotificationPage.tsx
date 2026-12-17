@@ -351,11 +351,13 @@ export function NotificationPage() {
                         ? "Chưa có thông báo nào đã đọc"
                         : "Chưa có thông báo nào"}
                   </p>
-                  <p className="notif-empty__desc">
-                    {activeTab === "unread"
-                      ? "Bạn đã đọc hết tất cả thông báo. Rất tuyệt!"
-                      : "Thông báo về tin tuyển dụng, hoạt động tài khoản và cập nhật sẽ xuất hiện tại đây."}
-                  </p>
+                  {portal === "can" && (
+                    <p className="notif-empty__desc">
+                      {activeTab === "unread"
+                        ? "Bạn đã đọc hết tất cả thông báo. Rất tuyệt!"
+                        : "Thông báo về tin tuyển dụng, hoạt động tài khoản và cập nhật sẽ xuất hiện tại đây."}
+                    </p>
+                  )}
                   {activeTab !== "all" && (
                     <button
                       type="button"

@@ -173,11 +173,11 @@ function CompanyVerificationPage() {
             <h1 className="text-2xl font-bold tracking-tight">
               {hasCompany ? "Hồ sơ công ty" : "Đăng ký công ty"}
             </h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-charcoal-83">
-              {hasCompany
-                ? "Thông tin doanh nghiệp và trạng thái xác minh của công ty bạn."
-                : "Cung cấp thông tin doanh nghiệp để tạo không gian tuyển dụng. Bạn sẽ trở thành chủ sở hữu công ty sau khi đăng ký thành công."}
-            </p>
+            {!hasCompany && (
+              <p className="mt-2 text-sm text-charcoal-83">
+                Sau khi đăng ký, bạn sẽ là chủ sở hữu công ty trên GuardianWork.
+              </p>
+            )}
           </div>
           <span
             className={`status-tag status-tag--${suspended ? "danger" : stage === "VERIFIED" ? "success" : stage === "REJECTED" ? "danger" : stage === "PENDING" ? "warning" : "neutral"}`}
@@ -227,14 +227,12 @@ function CompanyVerificationPage() {
         {stage && stage !== "VERIFIED" && !suspended && <RecruiterSetupProgress stage={stage} />}
         {stage === "COMPANY_ACTION_REQUIRED" && (
           <p className="mb-5 text-sm leading-6 text-charcoal-83">
-            Bạn được mời tham gia công ty có sẵn?{" "}
             <Link
               to="/rec/members"
               className="font-semibold text-primary underline underline-offset-4"
             >
               Xem lời mời công ty
             </Link>
-            .
           </p>
         )}
         <p className="mb-5 break-words text-sm leading-6 text-charcoal-83">
@@ -373,8 +371,8 @@ function CompanyVerificationPage() {
                   id="certificate-hint"
                   className="mt-2 block text-sm font-normal leading-5 text-charcoal-83"
                 >
-                  PDF, JPEG hoặc PNG, tối đa 10 MiB. Hồ sơ bổ sung cần tải lên tài liệu mới. Email
-                  liên hệ được lấy từ tài khoản của bạn.
+                  PDF, JPEG hoặc PNG, tối đa 10 MiB. Khi bổ sung hồ sơ, hãy tải tệp mới. Email liên
+                  hệ là email tài khoản của bạn.
                 </span>
               </label>
               <label className="flex min-h-11 items-start gap-3 text-sm leading-6 sm:col-span-2">

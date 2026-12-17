@@ -332,7 +332,6 @@ export function StaffAccountsPage({
           <div className="admin-page-heading">
             <div>
               <h1>Quản lý tài khoản</h1>
-              <p>Tra cứu người dùng, công ty và quản lý quyền truy cập nền tảng.</p>
             </div>
             <LockIcon size={28} aria-hidden="true" className="accounts-heading-icon" />
           </div>

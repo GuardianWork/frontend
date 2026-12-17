@@ -336,10 +336,13 @@ export function PublicJobsView({
                 <div className="career-discovery__intro">
                   <div>
                     <h1>Tìm việc làm</h1>
-                    <p className="career-discovery__lede">
-                      Tìm theo vị trí, kỹ năng, công ty, ngành nghề và địa điểm trên toàn quốc. Xem
-                      đầy đủ mô tả, mức lương và điều kiện làm việc trước khi quyết định ứng tuyển.
-                    </p>
+                    {!inWorkspace && (
+                      <p className="career-discovery__lede">
+                        Tìm theo vị trí, kỹ năng, công ty, ngành nghề và địa điểm trên toàn quốc.
+                        Xem đầy đủ mô tả, mức lương và điều kiện làm việc trước khi quyết định ứng
+                        tuyển.
+                      </p>
+                    )}
                   </div>
                 </div>
 

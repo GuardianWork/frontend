@@ -279,20 +279,14 @@ export function JobCollectionView({ kind }: { kind: "saved" | "recent" }) {
     kind === "saved"
       ? {
           title: en ? "Saved jobs" : "Việc đã lưu",
-          intro: en
-            ? "Postings you bookmarked to revisit. Saved jobs stay in your account and follow the live posting."
-            : "Những tin bạn đã lưu để xem lại. Danh sách lưu trên tài khoản và luôn theo tin tuyển dụng hiện hành.",
           emptyTitle: en ? "You have not saved any jobs yet" : "Bạn chưa lưu tin tuyển dụng nào",
           emptyBody: en
-            ? "Use the save button on a job posting and it will appear here."
-            : "Dùng nút lưu trên tin tuyển dụng và tin đó sẽ xuất hiện tại đây.",
+            ? "Select Save on a job to find it here."
+            : "Chọn “Lưu” trên tin tuyển dụng để xem lại tại đây.",
           count: en ? "saved jobs" : "tin đã lưu",
         }
       : {
           title: en ? "Recently viewed" : "Đã xem gần đây",
-          intro: en
-            ? "The 50 postings you opened most recently, newest first."
-            : "50 tin tuyển dụng bạn mở gần nhất, mới nhất trước.",
           emptyTitle: en ? "No viewed postings yet" : "Chưa có tin nào đã xem",
           emptyBody: en
             ? "Open a job posting and it will be added to this history."
@@ -309,7 +303,6 @@ export function JobCollectionView({ kind }: { kind: "saved" | "recent" }) {
       <header className="workspace-heading">
         <div>
           <h1>{en ? "My jobs" : "Công việc của tôi"}</h1>
-          <p>{copy.intro}</p>
         </div>
         <div className="my-jobs-heading-actions">
           {kind === "recent" && total > 0 ? (
@@ -345,7 +338,13 @@ export function JobCollectionView({ kind }: { kind: "saved" | "recent" }) {
           </p>
           <p className="my-jobs-order">
             <Bookmark size={15} aria-hidden="true" />
-            {en ? "Newest first" : "Mới nhất trước"}
+            {kind === "recent"
+              ? en
+                ? "Last 50 jobs viewed"
+                : "50 tin xem gần nhất"
+              : en
+                ? "Newest first"
+                : "Mới nhất trước"}
           </p>
         </div>
 

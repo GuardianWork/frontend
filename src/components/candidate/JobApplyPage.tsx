@@ -979,9 +979,6 @@ export function JobApplyPage({ jobId }: { jobId?: string }) {
               >
                 Hồ sơ xin việc
               </SectionTitle>
-              <p className="mt-1 text-pretty text-sm leading-6 text-ink-2">
-                Nhà tuyển dụng nhận đúng một bản hồ sơ từ bạn cho tin này.
-              </p>
 
               {uploadNotice && (
                 <p
@@ -1468,9 +1465,6 @@ export function JobApplyPage({ jobId }: { jobId?: string }) {
               className="apply-form-section border-t border-rule px-5 py-7 sm:px-8 sm:py-8"
             >
               <SectionTitle id="apply-review-heading">Kiểm tra lần cuối</SectionTitle>
-              <p className="mt-1 text-sm leading-6 text-ink-2">
-                Xác nhận các thông tin dưới đây trước khi gửi hồ sơ tới {job.company}.
-              </p>
               <dl className="mt-5 divide-y divide-rule rounded-xl border border-rule bg-paper-2">
                 <div className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-start sm:gap-6">
                   <dt className="w-36 shrink-0 text-xs font-semibold text-ink-3">Hồ sơ đính kèm</dt>
@@ -1500,7 +1494,7 @@ export function JobApplyPage({ jobId }: { jobId?: string }) {
                 </div>
               </dl>
               <p className="mt-4 text-pretty rounded-lg bg-paper-2 px-3 py-2.5 text-xs leading-5 text-ink-2">
-                Khi gửi, thông tin liên hệ và hồ sơ đính kèm sẽ được chuyển tới nhà tuyển dụng.
+                {job.company || "Nhà tuyển dụng"} sẽ nhận hồ sơ và thông tin liên hệ của bạn.
               </p>
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-rule bg-paper px-3.5 py-3">
                 <p className="text-sm leading-6 text-ink">
@@ -1610,10 +1604,6 @@ export function JobApplyPage({ jobId }: { jobId?: string }) {
                 </button>
               )}
             </div>
-            <p className="mt-2.5 text-center text-pretty text-xs leading-5 text-ink-3">
-              Gửi xong, hồ sơ và thông tin liên hệ ở trên được chuyển tới{" "}
-              {job.company || "nhà tuyển dụng"}.
-            </p>
           </div>
         </form>
       </div>

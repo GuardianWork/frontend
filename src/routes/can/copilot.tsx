@@ -254,7 +254,7 @@ function CandidateCopilotPage() {
                 ))}
               </ul>
             ) : (
-              <p>Các câu hỏi của bạn sẽ xuất hiện ở đây.</p>
+              <p>Chưa có câu hỏi.</p>
             )}
             <p className="legal-chat-session-note">Chỉ lưu trong phiên đang mở.</p>
           </section>
@@ -302,7 +302,6 @@ function CandidateCopilotPage() {
             </button>
             <div>
               <h1 id="legal-chat-title">Trợ lý pháp lý</h1>
-              <p>Hiểu rõ hơn về quyền lợi lao động của bạn.</p>
             </div>
             <details className="legal-chat-method">
               <summary>
@@ -310,9 +309,8 @@ function CandidateCopilotPage() {
                 <ChevronDown size={14} aria-hidden="true" />
               </summary>
               <p>
-                Tra cứu Bộ luật Lao động 2019 từ dữ liệu pháp luật đã cấu hình. Trích dẫn được đối
-                chiếu với nguồn truy xuất; hiệu lực điều khoản cần kiểm tra thêm. Mỗi câu hỏi được
-                xử lý độc lập: hãy nêu đầy đủ tình huống.
+                AI tra cứu Bộ luật Lao động 2019 và đối chiếu trích dẫn với nguồn. Hãy kiểm tra xem
+                điều khoản còn hiệu lực không.
               </p>
             </details>
           </header>
@@ -331,12 +329,8 @@ function CandidateCopilotPage() {
                   strokeWidth={1.5}
                   aria-hidden="true"
                 />
-                <h2>Bạn đang băn khoăn điều gì?</h2>
-                <p>
-                  Cùng bạn hiểu rõ quyền lợi lao động.
-                  <br />
-                  Hỏi về hợp đồng, tiền lương hay tình huống bạn đang gặp.
-                </p>
+                <h2>Bạn muốn hỏi gì về luật lao động?</h2>
+                <p>AI trả lời từng câu hỏi riêng biệt. Hãy mô tả đầy đủ tình huống mỗi lần hỏi.</p>
                 <div className="legal-chat-starters">
                   {PRESETS.slice(0, 4).map((preset, index) => (
                     <button

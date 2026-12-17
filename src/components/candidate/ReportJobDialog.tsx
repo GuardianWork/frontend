@@ -104,7 +104,7 @@ export function ReportJobDialog({
           {done ? (
             <div className="space-y-4">
               <p role="status" className="rounded-lg bg-paper-2 p-4 text-sm text-ink">
-                Đã gửi báo cáo. Cảm ơn bạn đã giúp GuardianWork giữ tin tuyển dụng đáng tin cậy.
+                Đã gửi báo cáo.
               </p>
               <button
                 type="button"

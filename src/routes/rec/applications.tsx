@@ -133,14 +133,12 @@ function Applications({
           <h1 ref={heading} tabIndex={-1}>
             Đơn ứng tuyển
           </h1>
-          {jobId ? (
+          {jobId && (
             <p>
               {!result.isError && title.data?.content.title
                 ? title.data.content.title
                 : `Tin tuyển dụng #${jobId}`}
             </p>
-          ) : (
-            <p>Đơn ứng tuyển vào các tin tuyển dụng bạn có quyền xử lý.</p>
           )}
         </div>
         {jobId && (
@@ -180,7 +178,7 @@ function Applications({
               invalid={invalid}
             />
             <p id="application-search-help" className="sr-only">
-              Có thể tìm không dấu, ví dụ: Nguyen. Tối đa 150 ký tự.
+              Có thể tìm không dấu. Tối đa 150 ký tự.
             </p>
             {invalid && (
               <p id="application-search-error" className="application-search-error" role="alert">
@@ -253,7 +251,7 @@ function Applications({
                   <h2>
                     {search || filter ? "Không tìm thấy ứng viên phù hợp" : "Chưa có đơn ứng tuyển"}
                   </h2>
-                  {search || filter ? (
+                  {(search || filter) && (
                     <button
                       className="jp-button"
                       onClick={() => {
@@ -264,12 +262,6 @@ function Applications({
                     >
                       Xóa bộ lọc
                     </button>
-                  ) : (
-                    <p>
-                      {jobId
-                        ? "Các đơn ứng tuyển vào tin này sẽ xuất hiện tại đây."
-                        : "Các đơn ứng tuyển vào tin tuyển dụng bạn có quyền xử lý sẽ xuất hiện tại đây."}
-                    </p>
                   )}
                 </div>
               ) : (
