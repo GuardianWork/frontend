@@ -1,6 +1,19 @@
-# Revision analysis through one POST
+# Shared JD analysis by revision
 
-Recruiter and Staff analysis panels now use only:
+Recruiter and Staff panels read the saved revision when it opens or its version changes.
+
+```http
+GET /api/jobs/{jobId}/revisions/{revisionId}/scans/latest?expectedRevisionVersion=2
+Authorization: Bearer <token>
+```
+
+A null result leaves the analysis action available. While the page is visible,
+the panel checks again every ten seconds until a scan appears. Returning to a
+hidden tab also refreshes an empty panel. QUEUED and RUNNING results discovered
+through GET are followed with GET every two seconds. Opening a JD never starts
+a new scan. The public view continues to read only published analysis.
+
+An explicit analysis request uses the shared endpoint below.
 
 ```http
 POST /api/jobs/{jobId}/revisions/{revisionId}/scans
@@ -22,7 +35,7 @@ Staff requests analysis explicitly from the revision detail.
 
 The backend must return the existing state/result for the same content, including
 FAILED, without creating a fresh attempt. The frontend discards scan identifiers
-from responses and never stores or uses them. QUEUED/RUNNING schedule the same POST
+from responses and never stores or uses them. For explicit requests, QUEUED/RUNNING schedule the same POST
 after two seconds, with the original revision identity and unchanged request body.
 COMPLETED and FAILED stop polling. Rechecking a failure is labeled as checking its
 status, and the UI explains that the same revision returns the retained failure.

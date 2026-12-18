@@ -94,9 +94,16 @@ test("Staff requests the viewed revision explicitly and shows safe report text",
 
 test("Staff completed report stays readable beside the review rail", async ({ page }, info) => {
   const { api, latest, open } = await prepareDetail(page);
-  latest.scan = completedScan(api.review);
+  await page.route("**/api/jobs/83/revisions/91/scans/latest?*", (route) => {
+    expect(route.request().method()).toBe("GET");
+    expect(new URL(route.request().url()).searchParams.get("expectedRevisionVersion")).toBe(
+      String(api.review.revisionVersion),
+    );
+    return route.fulfill({ json: { data: completedScan(api.review) } });
+  });
   await open();
-  await page.getByRole("button", { name: "Phân tích JD bằng AI", exact: true }).click();
+  await expect(page.locator(".staff-jobs-content mark")).toContainText(["Kiểm tra chứng từ"]);
+  expect(latest.reads).toBe(0);
   const report = page.locator(".staff-ai-report");
   const summary = report.locator(":scope > summary");
   await expect(summary).toBeVisible();

@@ -1497,6 +1497,10 @@ export function createMockApiServer() {
         return;
       }
     }
+    if (req.method === "GET" && /^\/api\/jobs\/\d+\/revisions\/\d+\/scans\/latest$/.test(path)) {
+      send(200, "Latest scan retrieved successfully", null);
+      return;
+    }
     if (req.method === "GET" && path === "/api/jobs/search") {
       const keyword = (url.searchParams.get("keyword") || "").trim().toLowerCase();
       const location = (url.searchParams.get("location") || "").trim().toLowerCase();

@@ -1,14 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { FileSearch } from "lucide-react";
-import { ApiError } from "@/services/api";
-import {
-  requestJobScan,
-  scanProcessing,
-  scanReadError,
-  type ScanView,
-  type ScanFinding,
-} from "@/services/jobScans";
+import { useJobScan } from "@/hooks/useJobScan";
+import { scanProcessing, type ScanView, type ScanFinding } from "@/services/jobScans";
 import type { Job, JobRevision } from "@/services/jobs";
 import { scanOutcomeLabels, scanSeverityLabels } from "@/lib/job-content";
 import "./job-scan.css";
@@ -189,115 +183,17 @@ export function JobScanPanel({
   editorTarget?: HTMLElement | null;
   autoReady?: boolean;
 }) {
-  const [scan, setScan] = useState<ScanView | null>(null);
-  const [error, setError] = useState("");
-  const [requesting, setRequesting] = useState(false);
-  const [analyzedSequence, setAnalyzedSequence] = useState(-1);
-  const [resultRevisionVersion, setResultRevisionVersion] = useState<number | undefined>();
-  const controller = useRef<AbortController | null>(null);
-  const mounted = useRef(false);
   const viewedRevision = revision ?? job?.workingRevision;
-  const jobId = job?.id;
   const revisionId = viewedRevision?.id;
   const revisionVersion = viewedRevision?.version;
-  const scope = `${jobId}:${revisionId}:${revisionVersion}`;
-  const currentScope = useRef(scope);
-  currentScope.current = scope;
-  const resultEpoch = useRef(0);
-  const sequence = useRef(editSequence);
-  sequence.current = editSequence;
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-      controller.current?.abort();
-    };
-  }, []);
-  useEffect(() => {
-    resultEpoch.current++;
-    controller.current?.abort();
-    setScan(null);
-    setError("");
-    setRequesting(false);
-    setResultRevisionVersion(undefined);
-  }, [scope]);
-  const handleFailure = async (cause: unknown, id: number, signal: AbortSignal) => {
-    setScan(null);
-    setError(scanReadError(cause));
-    if (cause instanceof ApiError && cause.status === 409) {
-      // Reload the JD/version, but require an explicit new analysis request.
-      await recover(id, signal);
-    }
-  };
-  const failureRef = useRef(handleFailure);
-  failureRef.current = handleFailure;
-  useEffect(() => {
-    if (!scanProcessing(scan) || !scan || !jobId || revisionVersion === undefined || error) return;
-    const abort = new AbortController();
-    const capturedScope = scope;
-    const timer = setTimeout(() => {
-      void requestJobScan(jobId, revisionId!, revisionVersion, abort.signal)
-        .then((next) => {
-          if (!abort.signal.aborted && currentScope.current === capturedScope) setScan(next);
-        })
-        .catch(async (cause) => {
-          if (!abort.signal.aborted && currentScope.current === capturedScope) {
-            try {
-              await failureRef.current(cause, jobId, abort.signal);
-            } catch {
-              /* Keep the actionable conflict message if JD reload fails. */
-            }
-          }
-        });
-    }, 2000);
-    return () => {
-      clearTimeout(timer);
-      abort.abort();
-    };
-  }, [scan, jobId, revisionId, revisionVersion, error, scope]);
-  const start = async () => {
-    if (requesting || busy || localEdits || !revisionId) return;
-    const epoch = ++resultEpoch.current;
-    const capturedScope = scope;
-    setRequesting(true);
-    setError("");
-    const abort = new AbortController();
-    controller.current = abort;
-    const atSequence = sequence.current;
-    try {
-      // Analyze the saved revision currently displayed, never a different working revision.
-      if (!jobId || !revisionId || revisionVersion === undefined) {
-        throw new ApiError("Missing revision", 400);
-      }
-      const result = await requestJobScan(jobId, revisionId, revisionVersion, abort.signal);
-      if (
-        mounted.current &&
-        !abort.signal.aborted &&
-        currentScope.current === capturedScope &&
-        epoch === resultEpoch.current
-      ) {
-        setScan(result);
-        setAnalyzedSequence(atSequence);
-        setResultRevisionVersion(revisionVersion);
-      }
-    } catch (cause) {
-      if (
-        mounted.current &&
-        !abort.signal.aborted &&
-        currentScope.current === capturedScope &&
-        epoch === resultEpoch.current
-      ) {
-        try {
-          await handleFailure(cause, jobId!, abort.signal);
-        } catch {
-          /* The original failure remains visible. */
-        }
-      }
-    } finally {
-      if (mounted.current && !abort.signal.aborted && epoch === resultEpoch.current)
-        setRequesting(false);
-    }
-  };
+  const { scan, error, requesting, analyzedSequence, start } = useJobScan(
+    job?.id,
+    revisionId,
+    revisionVersion,
+    recover,
+    editSequence,
+  );
+  const resultRevisionVersion = scan ? revisionVersion : undefined;
   const processing = scanProcessing(scan);
   const outdated =
     editSequence !== analyzedSequence ||
@@ -311,7 +207,7 @@ export function JobScanPanel({
     const message =
       error ||
       (requesting
-        ? "Đang yêu cầu phân tích…"
+        ? "Đang tải phân tích…"
         : processing
           ? "AI đang phân tích nội dung…"
           : localEdits
@@ -342,7 +238,7 @@ export function JobScanPanel({
                 >
                   {requesting || processing
                     ? "Đang phân tích…"
-                    : error || scan?.status === "FAILED"
+                    : error || (scan && !localEdits)
                       ? "Kiểm tra trạng thái"
                       : "Kiểm tra nội dung với AI"}
                 </button>
@@ -388,10 +284,10 @@ export function JobScanPanel({
             onClick={() => void start()}
           >
             {requesting
-              ? "Đang yêu cầu phân tích…"
+              ? "Đang tải phân tích…"
               : processing
                 ? "Đang phân tích…"
-                : scan?.status === "FAILED"
+                : error || (scan && !localEdits)
                   ? "Kiểm tra trạng thái phân tích"
                   : "Kiểm tra nội dung với AI"}
           </button>

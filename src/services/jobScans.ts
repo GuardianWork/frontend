@@ -102,6 +102,23 @@ export async function requestSharedJobScan(
     cache: "no-store",
     signal,
   });
+  return parseScan(value, revisionId);
+}
+
+export async function getLatestJobScan(
+  jobId: number,
+  revisionId: number,
+  version: number,
+  signal?: AbortSignal,
+): Promise<ScanView | null> {
+  const value = await authenticatedRequest(
+    `/jobs/${jobId}/revisions/${revisionId}/scans/latest?expectedRevisionVersion=${version}`,
+    { method: "GET", cache: "no-store", signal },
+  );
+  return value === null ? null : parseScan(value, revisionId);
+}
+
+function parseScan(value: unknown, revisionId: number): ScanView {
   const scan = value as ScanView | null;
   if (
     !scan ||

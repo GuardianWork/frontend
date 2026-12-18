@@ -849,6 +849,36 @@ const scanFixture = (status = "COMPLETED", revisionVersion = 3) => ({
       : null,
 });
 
+test("recruiter follows another user's analysis without requesting a scan", async ({
+  page,
+}, info) => {
+  await mockJobs(page, [
+    makeJob({ ...completeContent, description: "Chỉ tuyển nam dưới 30 tuổi." }),
+  ]);
+  let reads = 0;
+  let requests = 0;
+  await page.route("**/api/jobs/83/revisions/91/scans", (route) => {
+    requests++;
+    return route.abort();
+  });
+  await page.route("**/api/jobs/83/revisions/91/scans/latest?*", (route) => {
+    expect(route.request().method()).toBe("GET");
+    return route.fulfill({
+      json: { data: ++reads === 1 ? null : scanFixture(reads === 2 ? "RUNNING" : "COMPLETED") },
+    });
+  });
+  await login(page, "owner_demo", true);
+  await page.goto("/rec/jobs?jobId=83");
+  await expect(page.getByRole("button", { name: "Kiểm tra nội dung với AI" })).toBeEnabled();
+  await expect(page.locator(".jp-scan-status")).toContainText("Đang phân tích", { timeout: 15000 });
+  await expect(page.locator(".jp-content-view mark")).toHaveText("Chỉ tuyển nam");
+  await expect(page.locator(".jp-scan-full-report > summary")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("shared-report-desktop.png") });
+  await page.reload();
+  await expect(page.locator(".jp-content-view mark")).toHaveText("Chỉ tuyển nam");
+  expect(requests).toBe(0);
+});
+
 test("current JD shows inline AI results without a right-side analysis panel", async ({
   page,
 }, testInfo) => {
