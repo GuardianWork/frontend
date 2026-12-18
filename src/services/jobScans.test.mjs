@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { AUTH_SESSION_KEY } from "./auth.ts";
-import { requestJobScan, requestSharedJobScan, scanReadError } from "./jobScans.ts";
+import {
+  getLatestJobScan,
+  requestJobScan,
+  requestSharedJobScan,
+  scanReadError,
+} from "./jobScans.ts";
 import { ApiError } from "./api.ts";
 const originalFetch = globalThis.fetch;
 const scan = {
@@ -30,6 +35,24 @@ beforeEach(() => {
 afterEach(() => {
   globalThis.fetch = originalFetch;
   delete globalThis.localStorage;
+});
+test("the shared lookup reads only the selected revision and permits an empty result", async () => {
+  const signal = new AbortController().signal;
+  let data = null;
+  globalThis.fetch = async (url, init) => {
+    assert.equal(url, "/api/jobs/83/revisions/91/scans/latest?expectedRevisionVersion=3");
+    assert.equal(init.method, "GET");
+    assert.equal(init.headers.Authorization, "Bearer scan-access");
+    assert.equal(init.cache, "no-store");
+    assert.equal(init.signal, signal);
+    assert.equal(init.body, undefined);
+    return Response.json({ data });
+  };
+  assert.equal(await getLatestJobScan(83, 91, 3, signal), null);
+  data = scan;
+  assert.equal((await getLatestJobScan(83, 91, 3, signal)).status, "QUEUED");
+  data = { ...scan, revisionId: 92 };
+  await assert.rejects(getLatestJobScan(83, 91, 3, signal), /không hợp lệ/);
 });
 test("all audiences initiate and poll with the same authenticated revision POST and unchanged body", async () => {
   const calls = [];

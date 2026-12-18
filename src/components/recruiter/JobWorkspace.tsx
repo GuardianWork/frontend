@@ -1,7 +1,7 @@
 import { ApiError } from "@/services/api";
 import { jobEditorIssues } from "@/lib/job-content-validation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ScanView } from "@/services/jobScans";
+import { scanProcessing, type ScanView } from "@/services/jobScans";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useBlocker } from "@tanstack/react-router";
 import {
@@ -550,9 +550,15 @@ export function JobWorkspace({
                     >
                       {analysisCurrent
                         ? `${currentFindings.length} phát hiện`
-                        : analysis.scan
-                          ? "Kết quả cần cập nhật"
-                          : "Chưa phân tích"}
+                        : scanProcessing(analysis.scan)
+                          ? "Đang phân tích"
+                          : analysis.scan?.status === "FAILED"
+                            ? "Phân tích thất bại"
+                            : analysis.scan?.mode === "stub"
+                              ? "Chế độ thử nghiệm"
+                              : analysis.scan
+                                ? "Kết quả cần cập nhật"
+                                : "Chưa phân tích"}
                     </span>
                   </div>
                   <JobContentView

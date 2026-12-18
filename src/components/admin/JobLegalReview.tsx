@@ -1,12 +1,7 @@
-import { useEffect, useState } from "react";
-import {
-  requestSharedJobScan,
-  scanProcessing,
-  scanReadError,
-  type ScanView,
-} from "@/services/jobScans";
+import { useEffect } from "react";
+import { useJobScan } from "@/hooks/useJobScan";
+import { scanProcessing, type ScanView } from "@/services/jobScans";
 import { ScanResult } from "@/components/recruiter/JobScanPanel";
-import { ApiError } from "@/services/api";
 import type { StaffJobReview } from "@/services/staffJobs";
 import { LABOR_CODE_URL, reviewJobContent } from "@/lib/job-legal-review";
 import { StaffStatusBadge } from "./StaffStatusBadge";
@@ -100,46 +95,16 @@ function RevisionScan({
   onScan?: (scan: ScanView | null) => void;
   onConflict: () => Promise<unknown>;
 }) {
-  const [scan, setScan] = useState<ScanView | null>(null);
-  const [error, setError] = useState("");
-  const [requested, setRequested] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [attempt, setAttempt] = useState(0);
+  const { scan, error, requesting, start } = useJobScan(
+    jobId,
+    revisionId,
+    revisionVersion,
+    onConflict,
+  );
+  const busy = requesting || scanProcessing(scan);
   useEffect(() => {
     onScan?.(scan);
   }, [scan, onScan]);
-  useEffect(() => {
-    if (!requested) return;
-    const abort = new AbortController();
-    let timer: ReturnType<typeof setTimeout>;
-    const poll = async () => {
-      setBusy(true);
-      try {
-        const next = await requestSharedJobScan(jobId, revisionId, revisionVersion, abort.signal);
-        if (abort.signal.aborted) return;
-        setScan(next);
-        if (scanProcessing(next)) timer = setTimeout(() => void poll(), 2000);
-        else setBusy(false);
-      } catch (cause) {
-        if (abort.signal.aborted) return;
-        setScan(null);
-        setBusy(false);
-        setError(scanReadError(cause));
-        if (cause instanceof ApiError && cause.status === 409) {
-          try {
-            await onConflict();
-          } catch {
-            /* Retain the conflict guidance. */
-          }
-        }
-      }
-    };
-    void poll();
-    return () => {
-      clearTimeout(timer);
-      abort.abort();
-    };
-  }, [jobId, revisionId, revisionVersion, requested, attempt, onConflict]);
   return (
     <div className="jp-page staff-known-scan">
       <h3 id="job-legal-review-title" className="sr-only" tabIndex={-1}>
@@ -157,7 +122,7 @@ function RevisionScan({
       )}
       {busy && !scan && (
         <p className="staff-scan-loading" role="status">
-          Đang yêu cầu phân tích…
+          Đang tải phân tích…
         </p>
       )}
       {scan?.status === "COMPLETED" ? (
@@ -180,11 +145,7 @@ function RevisionScan({
       <button
         type="button"
         className="jp-button staff-scan-refresh"
-        onClick={() => {
-          setError("");
-          setRequested(true);
-          setAttempt((value) => value + 1);
-        }}
+        onClick={start}
         disabled={busy}
       >
         <RotateCw size={14} aria-hidden="true" />
