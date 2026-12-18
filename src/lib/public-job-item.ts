@@ -1,6 +1,10 @@
 import type { JobItem } from "@/lib/job-listings";
 import type { PublicJobSearchResult } from "@/services/publicJobs";
 
+export function formatJobSalary(range: string, en: boolean) {
+  return en ? range : range.replace(/\s*\/\s*month$/i, "/tháng");
+}
+
 export function employmentTypeLabel(value?: string) {
   switch (value) {
     case "FULL_TIME":

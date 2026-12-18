@@ -38,7 +38,7 @@ import { Footer } from "./Footer";
 import { searchPublicJobs } from "../../services/publicJobs";
 import type { JobContent } from "@/services/jobs";
 import { useJobsPath } from "@/hooks/useJobsPath";
-import { employmentTypeLabel, toPublicJobItem } from "@/lib/public-job-item";
+import { employmentTypeLabel, formatJobSalary, toPublicJobItem } from "@/lib/public-job-item";
 import { useAuthUser } from "@/hooks/useAuthUser";
 import { useLanguage } from "@/context/LanguageContext";
 import { useCompanyWorkspace } from "@/hooks/useCompanyWorkspace";
@@ -334,16 +334,7 @@ export function PublicJobsView({
             <section className="career-discovery__head">
               <div className="career-container">
                 <div className="career-discovery__intro">
-                  <div>
-                    <h1>Tìm việc làm</h1>
-                    {!inWorkspace && (
-                      <p className="career-discovery__lede">
-                        Tìm theo vị trí, kỹ năng, công ty, ngành nghề và địa điểm trên toàn quốc.
-                        Xem đầy đủ mô tả, mức lương và điều kiện làm việc trước khi quyết định ứng
-                        tuyển.
-                      </p>
-                    )}
-                  </div>
+                  <h1>Tìm việc làm</h1>
                 </div>
 
                 <form className="career-search" role="search" onSubmit={submitSearch}>
@@ -450,6 +441,7 @@ export function JobCard({
   onSelect: () => void;
 }) {
   const jobsPath = useJobsPath();
+  const en = useLanguage().locale === "en";
   return (
     <article
       className={`career-job career-job--interactive${active ? " is-active" : ""} min-w-0`}
@@ -477,7 +469,7 @@ export function JobCard({
           {job.title}
         </Link>
       </h3>
-      <p className="career-job__salary break-words">{job.salaryRange}</p>
+      <p className="career-job__salary break-words">{formatJobSalary(job.salaryRange, en)}</p>
       <p className="career-job__location min-w-0 break-words">
         <MapPin size={15} aria-hidden="true" className="shrink-0" />
         {job.location}
@@ -591,7 +583,9 @@ function Results({
       <div className="career-results-head">
         <h2 id="results-title">Danh sách việc làm</h2>
         <p className="career-results-count" aria-live="polite">
-          {loading ? "Đang tải tin tuyển dụng…" : `${pagination.totalItems} tin đang hoạt động`}
+          {loading
+            ? "Đang tải tin tuyển dụng…"
+            : `${pagination.totalItems} tin tuyển dụng${filtersActive ? " phù hợp" : ""}`}
         </p>
       </div>
 
@@ -735,21 +729,6 @@ function Results({
         </div>
       )}
 
-      <div className="career-results-meta">
-        {loading ? (
-          <span className="career-skeleton__bar career-skeleton__meta-line" aria-hidden="true" />
-        ) : (
-          <p
-            className={pagination.totalItems > 0 ? "career-results-count" : "sr-only"}
-            aria-live="polite"
-          >
-            {pagination.items.length > 0
-              ? `Đang hiển thị ${pagination.items.length} trên ${pagination.totalItems} tin tuyển dụng${filtersActive ? " phù hợp bộ lọc" : ""}`
-              : `${pagination.totalItems} tin tuyển dụng đang hoạt động`}
-          </p>
-        )}
-      </div>
-
       {loading ? (
         <JobListSkeleton split={splitView} />
       ) : pagination.items.length > 0 ? (
@@ -844,11 +823,8 @@ function Results({
       ) : (
         <div className="career-empty">
           <SearchX size={40} aria-hidden="true" />
-          <h2>Không tìm thấy tin tuyển dụng nào phù hợp</h2>
-          <p>
-            Thử bỏ bớt bộ lọc, chọn địa điểm rộng hơn hoặc dùng từ khóa ngắn hơn như “kế toán”,
-            “kinh doanh”, “React”.
-          </p>
+          <h2>Không tìm thấy việc làm phù hợp</h2>
+          <p>Thử từ khóa khác hoặc bỏ bớt bộ lọc.</p>
           <div className="career-empty__actions">
             <button type="button" className="career-button" onClick={resetFilters}>
               Xóa bộ lọc
@@ -975,7 +951,7 @@ function JobDetail({
             <ul className="career-detail__meta">
               <li>
                 <Banknote size={17} aria-hidden="true" />
-                <strong className="break-words">{job.salaryRange}</strong>
+                <strong className="break-words">{formatJobSalary(job.salaryRange, en)}</strong>
               </li>
               <li>
                 <MapPin size={17} aria-hidden="true" />
@@ -1006,29 +982,28 @@ function JobDetail({
               )}
             </section>
 
-            <section aria-labelledby="detail-requirements">
-              <h2 id="detail-requirements">Yêu cầu ứng viên</h2>
-              {job.requirements.length ? (
+            {job.requirements.length > 0 && (
+              <section aria-labelledby="detail-requirements">
+                <h2 id="detail-requirements">Yêu cầu ứng viên</h2>
                 <ul>
                   {job.requirements.map((requirement) => (
                     <li key={requirement}>{requirement}</li>
                   ))}
                 </ul>
-              ) : (
-                <p>Nhà tuyển dụng chưa công bố yêu cầu chi tiết cho vị trí này.</p>
-              )}
-            </section>
-
-            <section aria-labelledby="detail-verification">
-              <h2 id="detail-verification" className="career-detail__note-title">
-                <ShieldCheck size={17} aria-hidden="true" />
-                Ghi chú kiểm định
-              </h2>
-              <div className="career-detail__note">
-                <p>{job.statutoryNote}</p>
-                <p>{job.suggestedRevision}</p>
-              </div>
-            </section>
+              </section>
+            )}
+            {!realJob && (
+              <section aria-labelledby="detail-verification">
+                <h2 id="detail-verification" className="career-detail__note-title">
+                  <ShieldCheck size={17} aria-hidden="true" />
+                  Ghi chú kiểm định
+                </h2>
+                <div className="career-detail__note">
+                  <p>{job.statutoryNote}</p>
+                  <p>{job.suggestedRevision}</p>
+                </div>
+              </section>
+            )}
           </div>
         </div>
 
@@ -1072,13 +1047,10 @@ function JobDetail({
               </p>
             ) : null}
             {hasApplied ? (
-              <>
-                <p>Hồ sơ của bạn đã được gửi tới nhà tuyển dụng cho vị trí này.</p>
-                <span className="career-applied-state">
-                  <CheckCircle2 size={18} aria-hidden="true" />
-                  {en ? "Applied" : "Đã nộp hồ sơ"}
-                </span>
-              </>
+              <span className="career-applied-state">
+                <CheckCircle2 size={18} aria-hidden="true" />
+                {en ? "Applied" : "Đã nộp hồ sơ"}
+              </span>
             ) : membership ? (
               <p>
                 {en
@@ -1090,24 +1062,12 @@ function JobDetail({
                 {en ? "Checking your application…" : "Đang kiểm tra hồ sơ ứng tuyển…"}
               </p>
             ) : signedIn ? (
-              <>
-                <p>
-                  {en
-                    ? "Open your candidate profile to choose a CV and submit your application for this role."
-                    : "Mở hồ sơ ứng viên để chọn CV và gửi đơn cho vị trí này."}
-                </p>
-                <Link to="/can/jobs/apply" search={{ job: job.id }} className="career-button">
-                  {en ? "Apply now" : "Ứng tuyển ngay"}
-                  <ArrowRight size={18} aria-hidden="true" />
-                </Link>
-              </>
+              <Link to="/can/jobs/apply" search={{ job: job.id }} className="career-button">
+                {en ? "Apply now" : "Ứng tuyển ngay"}
+                <ArrowRight size={18} aria-hidden="true" />
+              </Link>
             ) : (
               <>
-                <p>
-                  {en
-                    ? "You need to sign in to apply. Viewing job listings doesn’t require an account."
-                    : "Bạn cần đăng nhập để nộp hồ sơ. Việc xem tin tuyển dụng không yêu cầu tài khoản."}
-                </p>
                 <Link
                   to="/login"
                   search={{ role: "candidate", next: applyHref }}
@@ -1125,12 +1085,12 @@ function JobDetail({
                 </Link>
               </>
             )}
-            {(hasApplied || (!membership && !checkingApplied)) && (
+            {signedIn && !hasApplied && !membership && !checkingApplied && (
               <p className="career-apply-card__note">
                 <ShieldCheck size={16} aria-hidden="true" />
-                {signedIn
-                  ? "Đơn ứng tuyển được gửi trực tiếp tới nhà tuyển dụng."
-                  : "Nộp hồ sơ chỉ dành cho ứng viên đã đăng nhập."}
+                {en
+                  ? "Your application goes directly to the employer."
+                  : "Nhà tuyển dụng sẽ nhận trực tiếp hồ sơ của bạn."}
               </p>
             )}
             <ReportJobDialog
@@ -1171,13 +1131,17 @@ function JobDetail({
                 <dd>#{job.id.toUpperCase()}</dd>
               </div>
             </dl>
-            <div className="career-facts__statutory">
-              <Building2 size={16} aria-hidden="true" />
-              <p>{job.statutoryBase}</p>
-            </div>
-            <p className="career-data-note">
-              Danh sách có tin minh họa. Huy hiệu mẫu không phải kết quả kiểm định thực tế.
-            </p>
+            {!realJob && (
+              <>
+                <div className="career-facts__statutory">
+                  <Building2 size={16} aria-hidden="true" />
+                  <p>{job.statutoryBase}</p>
+                </div>
+                <p className="career-data-note">
+                  Tin minh họa. Huy hiệu mẫu không phải kết quả kiểm định thực tế.
+                </p>
+              </>
+            )}
           </div>
         </aside>
       </div>
@@ -1224,7 +1188,7 @@ function MissingJob({ search, jobs }: { search: JobSearchParams; jobs: JobItem[]
       <div className="career-empty">
         <SearchX size={40} aria-hidden="true" />
         <h1>Tin tuyển dụng không còn khả dụng</h1>
-        <p>Bạn có thể tiếp tục tìm kiếm các việc làm khác.</p>
+
         <div className="career-empty__actions">
           <Link
             to={jobsPath}

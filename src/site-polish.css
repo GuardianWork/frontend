@@ -967,3 +967,90 @@ body .career-brand .career-brand__symbol {
   ) {
   color: var(--color-brand-blue-on-dark);
 }
+
+@media (min-width: 1100px) {
+  .guardian-discovery .career-hero h1,
+  .guardian-discovery .footer-ft5__statement {
+    max-width: none;
+    text-wrap: balance;
+  }
+  .guardian-discovery .career-hero__description {
+    margin-top: 12px;
+    max-width: 60ch;
+  }
+  .guardian-discovery .career-jobs {
+    padding-top: 32px;
+  }
+  .guardian-discovery .career-section-heading {
+    align-items: center;
+    margin-bottom: 24px;
+  }
+  .guardian-discovery .landing-job-list .career-job h3 {
+    text-wrap: balance;
+  }
+  .guardian-discovery .career-fields {
+    padding-block: 72px;
+  }
+  .guardian-discovery .career-field-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-top: 0;
+  }
+  .guardian-discovery .career-paths {
+    padding-block: 0 72px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 24px;
+  }
+  .guardian-discovery .guardian-art--path img {
+    height: 128px;
+    object-position: left bottom;
+  }
+  .guardian-discovery .career-paths h2 {
+    font-size: 32px;
+  }
+  .guardian-discovery .career-paths p:not(.career-upload-error, .career-upload-status),
+  .guardian-discovery .career-steps p {
+    text-wrap: pretty;
+    color: var(--color-ink-2);
+  }
+}
+
+@media (min-width: 1100px) {
+  .guardian-job-browser .career-discovery__head .career-search {
+    max-width: none;
+    width: 100%;
+  }
+  .guardian-job-browser .career-results-head {
+    margin-block: 0 20px;
+    padding: 0;
+    border: 0;
+    align-items: center;
+  }
+  .guardian-job-browser .career-results-head h2 {
+    font-size: 24px;
+  }
+  .guardian-job-browser .career-discovery__filters {
+    margin-bottom: 20px;
+  }
+  .guardian-job-browser .career-job__arrow {
+    display: none;
+  }
+  .guardian-job-browser .career-job .career-job__company-name {
+    flex: 1;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
+  }
+  .guardian-job-browser .career-job__company {
+    min-height: 42px;
+  }
+  .guardian-job-browser :is(.career-job__link, .career-detail h1) {
+    text-wrap: balance;
+  }
+  .guardian-job-browser .footer-ft5__statement {
+    max-width: none;
+  }
+}
