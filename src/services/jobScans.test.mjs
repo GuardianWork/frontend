@@ -131,3 +131,43 @@ test("messages identify request, login, access, version and availability recover
   ])
     assert.match(scanReadError(new ApiError("error", status)), pattern);
 });
+test("stored reports preserve the original day and version metadata for each citation", async () => {
+  const citation = {
+    nodeId: "doc:139264:art:5",
+    label: "Điều 5 · Khoản 1 · Điểm a",
+    documentNumber: "45/2019/QH14",
+    quote: "Example",
+    quoteGrounded: true,
+    effectiveStatus: "",
+    applicability: "UNVERIFIED",
+    versionId: "doc:139264:art:5@2021-01-01",
+    versionValidFrom: "2021-01-01",
+    versionValidTo: "2026-01-01",
+    availability: "AVAILABLE",
+    htmlId: null,
+    sourceUrl: "https://vbpl.vn/van-ban/chi-tiet/139264",
+  };
+  const finding = {
+    spanText: "Example",
+    start: 0,
+    end: 7,
+    severity: "medium",
+    verdict: "NEEDS_REVIEW",
+    riskType: "TEST",
+    explanation: "Review",
+    citations: [citation, { ...citation, versionValidTo: "bad date" }],
+  };
+  const data = {
+    ...scan,
+    status: "COMPLETED",
+    asOfDate: "2025-12-31",
+    analysisText: "Example",
+    report: { schemaVersion: "1", outcome: "NEEDS_REVIEW", warnings: [], findings: [finding] },
+  };
+  globalThis.fetch = async () => Response.json({ data });
+  const stored = await getLatestJobScan(83, 91, 3);
+  const [valid, invalid] = stored.report.findings[0].citations;
+  assert.deepEqual(valid, { ...citation, lookupDate: data.asOfDate });
+  assert.equal(invalid.availability, "INCONSISTENT_VERSION");
+  assert.equal(invalid.versionValidTo, null);
+});

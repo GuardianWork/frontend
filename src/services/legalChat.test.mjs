@@ -48,7 +48,10 @@ test("legal chat uses authenticated backend and only sends the independent quest
     assert.deepEqual(JSON.parse(init.body), { question: "Thử việc?" });
     return Response.json({ status: 200, data: report });
   };
-  assert.deepEqual(await askLegalQuestion("Thử việc?"), report);
+  assert.deepEqual(await askLegalQuestion("Thử việc?"), {
+    ...report,
+    citations: [{ ...report.citations[0], lookupDate: report.asOfDate }],
+  });
 });
 test("stub, malformed citations and empty model answers never become successful AI answers", async () => {
   for (const data of [
@@ -65,4 +68,29 @@ test("provider outage is exposed instead of replaced with sample text", async ()
   globalThis.fetch = async () =>
     Response.json({ status: 503, message: "LEGAL_CHAT_UNAVAILABLE", data: null }, { status: 503 });
   await assert.rejects(askLegalQuestion("Thử việc?"), (error) => error.status === 503);
+});
+test("dated evidence uses the report day and an exclusive version end", async () => {
+  for (const [day, start, end, status, expected] of [
+    ["2025-12-31", "2021-01-01", "2026-01-01", "AVAILABLE", "AVAILABLE"],
+    ["2026-01-01", "2026-01-01", null, "AVAILABLE", "AVAILABLE"],
+    ["2025-12-31", "2021-01-01", "2026-01-01", "MARKER_NOT_FOUND", "MARKER_NOT_FOUND"],
+    ["2026-01-01", "2021-01-01", "2026-01-01", "AVAILABLE", "INCONSISTENT_VERSION"],
+    ["2026-01-01", "2026-02-29", null, "AVAILABLE", "INCONSISTENT_VERSION"],
+    ["2026-01-01", "2026-01-01", null, "UNKNOWN_CODE", "INCONSISTENT_VERSION"],
+    ["2026-01-01", "2026-01-01", null, "RECONSTRUCTED", "RECONSTRUCTED"],
+  ]) {
+    const citation = {
+      ...report.citations[0],
+      availability: status,
+      versionValidFrom: start,
+      versionValidTo: end,
+    };
+    globalThis.fetch = async () =>
+      Response.json({ data: { ...report, asOfDate: day, citations: [citation] } });
+    const [actual] = (await askLegalQuestion("Tra cứu")).citations;
+    assert.equal(actual.lookupDate, day);
+    assert.equal(actual.availability, expected);
+    assert.equal(actual.versionValidFrom, expected === "INCONSISTENT_VERSION" ? null : start);
+    assert.equal(actual.applicability, "UNVERIFIED");
+  }
 });

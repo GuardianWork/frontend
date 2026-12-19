@@ -1,9 +1,17 @@
+import { datedCitation, type Availability } from "./citationTimeline.ts";
 import { authenticatedRequest } from "./auth.ts";
 import { ApiError } from "./api.ts";
 export interface LegalChatCitation {
   nodeId: string;
   label: string;
   documentNumber: string;
+  sourceUrl?: string | null;
+  htmlId?: string | null;
+  versionId?: string | null;
+  versionValidFrom?: string | null;
+  versionValidTo?: string | null;
+  availability?: Availability;
+  lookupDate?: string;
   quote: string;
   quoteGrounded: boolean;
   effectiveStatus: string;
@@ -60,5 +68,5 @@ export async function askLegalQuestion(
   ) {
     throw new ApiError("Phản hồi trợ lý pháp lý không hợp lệ. Vui lòng thử lại.");
   }
-  return report;
+  return { ...report, citations: report.citations.map((c) => datedCitation(c, report.asOfDate)) };
 }

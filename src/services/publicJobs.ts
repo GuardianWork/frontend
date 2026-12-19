@@ -1,7 +1,7 @@
 import { ApiError, apiRequest } from "./api.ts";
 import type { JobContent } from "./jobs.ts";
 import { authenticatedRequest, hasAuthSession } from "./auth.ts";
-import { isScanReport, type ScanReport, type ScanView } from "./jobScans.ts";
+import { datedScanReport, isScanReport, type ScanReport, type ScanView } from "./jobScans.ts";
 
 export interface PublicJobAnalysis {
   mode: ScanView["mode"];
@@ -37,6 +37,8 @@ export async function getPublicJobDetail(id: string | number, signal?: AbortSign
       !isScanReport(data.aiAnalysis.report))
   )
     return { ...data, aiAnalysis: null, analysisUnavailable: true };
+  if (data.aiAnalysis)
+    data.aiAnalysis.report = datedScanReport(data.aiAnalysis.report, data.aiAnalysis.asOfDate);
   return data;
 }
 

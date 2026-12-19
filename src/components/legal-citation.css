@@ -1,0 +1,63 @@
+.citation-number {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-ink-2);
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+a.citation-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  min-height: 28px;
+  margin-top: 6px;
+  color: var(--color-accent-deep);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+a.citation-source:hover {
+  text-decoration-thickness: 2px;
+}
+
+a.citation-source:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+  border-radius: var(--radius-sm);
+}
+
+.citation-dates,
+.citation-validity {
+  display: grid;
+  gap: 2px;
+  color: var(--color-ink-2);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.citation-dates {
+  margin-block: 4px 8px;
+  font-variant-numeric: tabular-nums;
+}
+.citation-validity {
+  margin-top: 8px;
+}
+.citation-validity strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  margin-bottom: 4px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--status-warning-ground);
+  color: var(--status-warning-ink);
+  font-weight: 600;
+}
+.citation-validity svg {
+  flex-shrink: 0;
+}
