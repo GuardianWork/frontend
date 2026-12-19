@@ -157,6 +157,7 @@ export function JobWorkspace({
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
   const [view, setView] = useState<View>(!initialJob || guided ? "edit" : "latest");
+  const [analysisActionTarget, setAnalysisActionTarget] = useState<HTMLDivElement | null>(null);
   const [editorAnalysisTarget, setEditorAnalysisTarget] = useState<HTMLDivElement | null>(null);
   const [scanEditSequence, setScanEditSequence] = useState(0);
   const [analysis, setAnalysis] = useState<{
@@ -299,7 +300,7 @@ export function JobWorkspace({
     }
     if (!form?.reportValidity()) return;
     void run(async () => {
-      const updated = await persist();
+      const updated = step === 1 && job && !dirty ? job : await persist();
       if (step === 2) {
         const result = await previewJob(updated.id);
         setPreview(result);
@@ -392,7 +393,8 @@ export function JobWorkspace({
       localEdits={dialogDirty || dirty}
       editSequence={scanEditSequence}
       onResult={receiveAnalysis}
-      editorMode={!guided && view === "edit"}
+      editorMode={guided || view === "edit"}
+      actionTarget={analysisActionTarget}
       editorTarget={editorAnalysisTarget}
       autoReady={Boolean(content.description?.trim())}
       compact={!guided && view === "latest"}
@@ -542,14 +544,12 @@ export function JobWorkspace({
               </button>
             )}
           </nav>
-          {!guided && (
-            <div
-              className="jp-detail-scan-slot"
-              hidden={view === "published" || view === "history"}
-            >
-              {scanPanel}
-            </div>
-          )}
+          <div
+            className="jp-detail-scan-slot"
+            hidden={guided || view === "edit" || view === "published" || view === "history"}
+          >
+            {scanPanel}
+          </div>
           {view === "latest" && job && (
             <div className="jp-preview">
               {newestRevision ? (
@@ -613,15 +613,18 @@ export function JobWorkspace({
               }}
             >
               <JobContentEditor
-                analysisFindings={!guided ? currentFindings : undefined}
-                analysisTargetRef={!guided ? setEditorAnalysisTarget : undefined}
+                analysisFindings={currentFindings}
+                analysisActions={<div ref={setAnalysisActionTarget} />}
+                analysisTargetRef={setEditorAnalysisTarget}
                 invalidField={invalidField}
                 step={guided ? step : undefined}
                 content={content}
                 onChange={(next) => {
                   setContent(next);
-                  if (JSON.stringify(next) !== JSON.stringify(content))
+                  if (JSON.stringify(next) !== JSON.stringify(content)) {
+                    setNotice("");
                     setScanEditSequence((value) => value + 1);
+                  }
                   setPreview(null);
                   if (
                     invalidField &&
@@ -638,8 +641,13 @@ export function JobWorkspace({
                 className={`jp-editor-footer jp-writing-footer${guided ? " jp-creation-footer" : ""}`}
               >
                 <div className="jp-actions">
-                  {!guided && (
-                    <button type="submit" formNoValidate className="jp-button" disabled={busy}>
+                  {(!guided || step === 1) && (
+                    <button
+                      type="submit"
+                      formNoValidate
+                      className="jp-button"
+                      disabled={busy || (guided && !dirty)}
+                    >
                       <Save size={16} aria-hidden="true" />
                       Lưu bản nháp
                     </button>
@@ -740,7 +748,6 @@ export function JobWorkspace({
               </div>
             </div>
           )}
-          {guided && scanPanel}
           {view === "published" && job && <PublishedContent job={job} scope={scope} />}
           {view === "history" && job && <JobReviewHistory job={job} scope={scope} />}
         </div>

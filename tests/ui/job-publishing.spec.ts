@@ -1276,6 +1276,57 @@ test("leaving the JD cancels queued analysis polling", async ({ page }) => {
   expect(requests).toBe(stoppedAt);
 });
 
+test("guided description keeps analysis beside the title and feedback inside the editor", async ({
+  page,
+}, info) => {
+  const mock = await mockJobs(page, []);
+  await login(page, "owner_demo", true);
+  await page.goto("/rec/jobs?create=true");
+  await page.getByLabel("Chức danh công việc", { exact: true }).fill("Chuyên viên vận hành");
+  await page
+    .getByRole("combobox", { name: "Loại công việc", exact: true })
+    .selectOption("FULL_TIME");
+  await page
+    .getByRole("combobox", { name: "Hình thức làm việc", exact: true })
+    .selectOption("ONSITE");
+  await page.getByLabel("Địa điểm làm việc", { exact: true }).fill(completeContent.location!);
+  await page.getByLabel("Hạn ứng tuyển", { exact: true }).fill("2099-12-01");
+  let requests = 0;
+  await page.route("**/api/jobs/83/revisions/91/scans/latest?*", (route) =>
+    route.fulfill({ json: { data: null } }),
+  );
+  await page.route("**/api/jobs/83/revisions/91/scans", (route) => {
+    const version = mock.getJobs()[0].workingRevision!.version;
+    return route.fulfill({
+      json: { data: scanFixture(++requests === 1 ? "FAILED" : "COMPLETED", version) },
+    });
+  });
+  const next = page.getByRole("button", { name: "Tiếp tục", exact: true });
+  await next.click();
+  const row = page.locator(".jp-description-heading-row");
+  const action = row.getByRole("button");
+  const field = page.locator(".job-description-field");
+  await expect(action).toBeDisabled();
+  await field.getByRole("textbox").fill("Chỉ tuyển nam dưới 30 tuổi.");
+  await page.getByRole("button", { name: "Lưu bản nháp", exact: true }).click();
+  await expect(action).toBeEnabled();
+  expect(requests).toBe(0);
+  await action.press("Enter");
+  await expect(field.getByRole("status")).toContainText("Không thể hoàn tất phân tích");
+  await expect(page.getByText(/Không thể hoàn tất phân tích/)).toHaveCount(1);
+  await expect(page.locator(".jp-scan")).toHaveCount(0);
+  const title = (await row.locator("h3").boundingBox())!;
+  const button = (await action.boundingBox())!;
+  expect(Math.abs(title.y + title.height / 2 - button.y - button.height / 2)).toBeLessThan(2);
+  await page.screenshot({ path: info.outputPath("guided-analysis.png") });
+  await action.click();
+  await expect(field.locator(".jp-editor-mark")).toHaveText("Chỉ tuyển nam");
+  await expect(field.getByRole("status")).toContainText("1 phát hiện");
+  await next.click();
+  await expect(page.locator(".jp-scan, .jp-editor-analysis-slot")).toHaveCount(0);
+  expect(requests).toBe(2);
+});
+
 test("saved editor analysis starts only on request and exposes its complete report", async ({
   page,
 }, info) => {
