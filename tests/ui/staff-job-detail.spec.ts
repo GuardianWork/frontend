@@ -54,6 +54,10 @@ function completedScan(review: Awaited<ReturnType<typeof staffJobApi>>["review"]
           citations: [
             {
               nodeId: "test-article",
+              sourceUrl: "https://vbpl.vn/van-ban/chi-tiet/139264",
+              htmlId: "de39de50-315d-11f1-88bf-c3003d76fa60",
+              versionValidFrom: "2026-01-01",
+              versionValidTo: "2027-01-01",
               label: "Điều khoản đối chiếu",
               documentNumber: "Dữ liệu kiểm thử",
               quote: "Trích dẫn minh họa cho kiểm thử giao diện.",
@@ -81,6 +85,15 @@ test("Staff requests the viewed revision explicitly and shows safe report text",
   await page.locator(".staff-ai-report > summary").press("Enter");
   await expect(page.locator(".jp-scan-warnings")).toContainText("<img src=x onerror=alert(1)>");
   await expect(page.locator(".staff-known-scan img")).toHaveCount(0);
+  const source = page.locator(".jp-scan-citation");
+  await source.locator("summary").press("Enter");
+  await expect(source).toContainText("Ngày tra cứu: 01/11/2026");
+  await expect(source).toContainText("Phiên bản từ 01/01/2026 đến trước 01/01/2027");
+  await expect(source).toContainText("Chưa xác minh hiệu lực tại ngày tra cứu");
+  await expect(source.getByRole("link", { name: /Xem văn bản gốc/ })).toHaveAttribute(
+    "href",
+    latest.scan.report.findings[0].citations[0].sourceUrl,
+  );
   await page.locator(".jp-scan-disclosure > summary").click();
   await expect(page.locator(".jp-scan-snapshot")).toContainText(api.review.content.description);
   await page.screenshot({ path: info.outputPath("post-analysis-desktop.png") });

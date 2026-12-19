@@ -25,7 +25,7 @@ export function useJobScan(
 ) {
   const scope = `${jobId}:${revisionId}:${version}`;
   const [state, setState] = useState<Analysis>();
-  const action = useRef<(() => void) | undefined>(undefined);
+  const action = useRef<((request: boolean) => void) | undefined>(undefined);
   const latest = useRef({ onConflict, editSequence });
   latest.current = { onConflict, editSequence };
   const saved = Boolean(jobId && revisionId && version !== undefined);
@@ -72,9 +72,9 @@ export function useJobScan(
     function refreshEmpty() {
       if (empty && !document.hidden) void load(false, true);
     }
-    action.current = () => {
+    action.current = (request) => {
       sequence = latest.current.editSequence;
-      void load(!readOnly);
+      void load(request || !readOnly);
     };
     void load(false);
     document.addEventListener("visibilitychange", refreshEmpty);
@@ -92,6 +92,7 @@ export function useJobScan(
     error: current?.error ?? "",
     requesting: current?.loading ?? saved,
     analyzedSequence: current?.sequence,
-    start: () => action.current?.(),
+    start: () => action.current?.(false),
+    rerun: () => action.current?.(true),
   };
 }

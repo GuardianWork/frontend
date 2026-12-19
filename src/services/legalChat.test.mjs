@@ -94,3 +94,22 @@ test("dated evidence uses the report day and an exclusive version end", async ()
     assert.equal(actual.applicability, "UNVERIFIED");
   }
 });
+
+test("GW-152 keeps document and article metadata for references without a quotation", async () => {
+  const reference = {
+    nodeId: "doc:139264:art:17",
+    label: "Điều 17",
+    documentNumber: "45/2019/QH14",
+    sourceUrl: "https://vbpl.vn/van-ban/chi-tiet/139264",
+    htmlId: "de39de50-315d-11f1-88bf-c3003d76fa60",
+    versionId: "doc:139264:art:17",
+    versionValidFrom: "2026-01-01",
+    versionValidTo: null,
+    availability: "AVAILABLE",
+    applicability: "UNVERIFIED",
+  };
+  globalThis.fetch = async () => Response.json({ data: { ...report, citations: [reference] } });
+  const result = await askLegalQuestion("Điều 17?");
+  assert.deepEqual(result.citations, [{ ...reference, lookupDate: report.asOfDate }]);
+  assert.deepEqual(result.warnings, report.warnings);
+});

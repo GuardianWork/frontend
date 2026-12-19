@@ -1,6 +1,6 @@
 import { displayDay } from "@/services/citationTimeline";
 import { CitationTimeline, CitationTitle } from "@/components/LegalCitation";
-import { useEffect } from "react";
+import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { FileSearch } from "lucide-react";
 import { useJobScan } from "@/hooks/useJobScan";
@@ -182,7 +182,7 @@ export function JobScanPanel({
   const viewedRevision = revision ?? job?.workingRevision;
   const revisionId = viewedRevision?.id;
   const revisionVersion = viewedRevision?.version;
-  const { scan, error, requesting, analyzedSequence, start } = useJobScan(
+  const { scan, error, requesting, analyzedSequence, start, rerun } = useJobScan(
     job?.id,
     revisionId,
     revisionVersion,
@@ -199,6 +199,64 @@ export function JobScanPanel({
   useEffect(() => {
     onResult?.(scan, outdated, resultRevisionVersion);
   }, [scan, outdated, onResult, resultRevisionVersion]);
+  const reportId = useId();
+  const [expandedScan, setExpandedScan] = useState<ScanView | null>(null);
+  const completed = scan?.status === "COMPLETED";
+  const expanded = completed && expandedScan === scan;
+  const actions = (
+    <div className="jp-scan-actions">
+      {completed && (
+        <button
+          type="button"
+          className="jp-button jp-scan-toggle"
+          aria-expanded={expanded}
+          aria-controls={reportId}
+          onClick={() => setExpandedScan(expanded ? null : scan)}
+        >
+          {expanded ? "Ẩn kết quả" : "Xem kết quả"}
+        </button>
+      )}
+      {(editorMode ? editable : viewedRevision) && (
+        <button
+          type="button"
+          className="jp-button"
+          disabled={
+            busy ||
+            requesting ||
+            processing ||
+            localEdits ||
+            !revisionId ||
+            (editorMode && !autoReady)
+          }
+          onClick={completed ? rerun : start}
+        >
+          {requesting || processing
+            ? "Đang phân tích…"
+            : completed
+              ? "Phân tích lại"
+              : error || (scan && !localEdits)
+                ? editorMode
+                  ? "Kiểm tra trạng thái"
+                  : "Kiểm tra trạng thái phân tích"
+                : "Kiểm tra nội dung với AI"}
+        </button>
+      )}
+    </div>
+  );
+  const result = completed ? (
+    <div className="jp-scan-full-report">
+      <p className="jp-scan-note">
+        {scan.mode === "stub" && "Stub: chưa phân tích AI · "}
+        {outdated && "Kết quả cần cập nhật · "}
+        Nếu nội dung không đổi, hệ thống có thể trả lại kết quả đã lưu.
+      </p>
+      <div id={reportId} hidden={!expanded}>
+        {expanded && <ScanResult scan={scan} outdated={outdated} />}
+      </div>
+    </div>
+  ) : (
+    scan && <ScanResult scan={scan} outdated={outdated} />
+  );
   if (editorMode) {
     const message =
       error ||
@@ -224,34 +282,9 @@ export function JobScanPanel({
           <>
             <div className="jp-editor-analysis-status" role={error ? "alert" : "status"}>
               <span>{message}</span>
-              {editable && (
-                <button
-                  type="button"
-                  disabled={
-                    busy || requesting || processing || localEdits || !autoReady || !revisionId
-                  }
-                  onClick={() => void start()}
-                >
-                  {requesting || processing
-                    ? "Đang phân tích…"
-                    : error || (scan && !localEdits)
-                      ? "Kiểm tra trạng thái"
-                      : "Kiểm tra nội dung với AI"}
-                </button>
-              )}
+              {actions}
             </div>
-            {scan?.status === "COMPLETED" ? (
-              <details className="jp-scan-full-report">
-                <summary>
-                  Xem báo cáo phân tích · {scan.report?.findings.length ?? 0} phát hiện
-                  {scan.mode === "stub" ? " · Stub: chưa phân tích AI" : ""}
-                  {outdated ? " · Kết quả cần cập nhật" : ""}
-                </summary>
-                <ScanResult scan={scan} outdated={outdated} />
-              </details>
-            ) : (
-              scan && <ScanResult scan={scan} outdated={outdated} />
-            )}
+            {result}
           </>,
           editorTarget,
         )
@@ -272,22 +305,7 @@ export function JobScanPanel({
             </h3>
           </div>
         )}
-        {viewedRevision && (
-          <button
-            type="button"
-            className="jp-button"
-            disabled={busy || requesting || processing || localEdits || !revisionId}
-            onClick={() => void start()}
-          >
-            {requesting
-              ? "Đang tải phân tích…"
-              : processing
-                ? "Đang phân tích…"
-                : error || (scan && !localEdits)
-                  ? "Kiểm tra trạng thái phân tích"
-                  : "Kiểm tra nội dung với AI"}
-          </button>
-        )}
+        {actions}
       </div>
       {!compact && (
         <p className="jp-scan-revision">
@@ -306,18 +324,7 @@ export function JobScanPanel({
           {error}
         </p>
       )}
-      {scan?.status === "COMPLETED" ? (
-        <details className="jp-scan-full-report">
-          <summary>
-            Xem báo cáo phân tích · {scan.report?.findings.length ?? 0} phát hiện
-            {scan.mode === "stub" ? " · Stub: chưa phân tích AI" : ""}
-            {outdated ? " · Kết quả cần cập nhật" : ""}
-          </summary>
-          <ScanResult scan={scan} outdated={outdated} />
-        </details>
-      ) : (
-        scan && <ScanResult scan={scan} outdated={outdated} />
-      )}
+      {result}
     </section>
   );
 }

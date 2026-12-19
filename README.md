@@ -55,6 +55,7 @@ Mật khẩu chung cho tất cả tài khoản mẫu: **`Guardian123!`**.
 | `candidate_demo` | `candidate@example.test` | Tôi muốn tìm việc            | `USER`       | `activeMembership: null`, mở trang tìm việc                     |
 | `recruiter_demo` | `recruiter@example.test` | Đăng ký công ty              | `USER`       | Chưa có công ty, mở form đăng ký công ty                        |
 | `owner_demo`     | `owner@example.test`     | Đăng ký công ty              | `USER`       | `OWNER` của Alpha, công ty `PENDING`                            |
+| `jd_demo`        | `jd@example.test`        | Đăng ký công ty              | `USER`       | `OWNER` của An Bình, có sẵn kết quả phân tích JD mẫu             |
 | `admin_demo`     | `admin@example.test`     | Đăng nhập cổng 5138          | `STAFF`      | Mở `/staff` ở cổng 5138, có hồ sơ Alpha trong hàng đợi xác minh |
 
 Có thể đăng nhập bằng username hoặc email. Tài khoản đăng ký mới luôn có role `USER`.
@@ -96,7 +97,9 @@ The recruiter workspace at `/recruiter/jobs` uses the authenticated backend endp
 - Published content and working revisions are shown separately. Review history includes rejection reasons. Withdraw a pending revision before creating a replacement draft. Pause, resume, and close follow the API's available actions; closing is final.
 - Concurrent updates retain the user's unsaved text and offer an explicit reload. Save or copy changes before replacing them with server data. Dates are entered in the device's local time and sent as ISO timestamps.
 
-The candidate browser retains its separate sample/local data flow. The staff jobs screen now uses the review APIs described below. The general `dev:mock` server does not implement job endpoints. The dedicated browser tests intercept them with isolated contract fixtures:
+The candidate browser retains its separate sample/local data flow. The staff jobs screen now uses the review APIs described below. With `npm run dev:mock`, sign in as `jd_demo` and open [Nhân viên bảo vệ · JD mẫu](http://localhost:5137/rec/jobs?jobId=9118). The private draft starts with two sample findings. **Xem kết quả** opens the saved report. **Phân tích lại** reuses the report for unchanged content. Saving edits clears the result, and subsequent mock scans match only the two sample sentences. Restart the mock server to reset the draft.
+
+The publishing tests use isolated fixtures for the other job endpoints.
 
 ```sh
 npx playwright test tests/ui/job-publishing.spec.ts
@@ -207,7 +210,7 @@ For the desktop browser flow:
 
 1. Open `http://localhost:5137/login?role=recruiter` and log in as `demo_owner`. Newly seeded local accounts use `GuardWork123!`, which differs from the frontend mock password.
 2. Open `/rec/jobs?jobId=<job ID printed by the smoke test>`. The manually seeded fixture [JD #118](http://localhost:5137/rec/jobs?jobId=118) is also available in the current development database; its ID is not portable to a fresh database.
-3. On **Bản mới nhất**, click **Kiểm tra nội dung với AI**. Expect queued/running feedback, then a finding count, highlighted passages, and expanded analysis below each affected passage. Reusing a completed result may finish immediately.
+3. On **Bản mới nhất**, click **Kiểm tra nội dung với AI**. Expect queued/running feedback, then a finding count, highlighted passages, and expanded analysis above each affected passage. Reusing a completed result may finish immediately.
 4. Open **Soạn tin**. The description editor shows current findings as highlights; hover or focus a marked passage to see the analysis popup and citations.
 5. Edit the description. Stale highlights should clear immediately. Click **Kiểm tra nội dung với AI** at the bottom of the description field to save and analyze immediately, or wait five seconds without typing for automatic analysis. Wait for completion; updated highlights should match the newly saved content. Switching back to **Bản mới nhất** should show the corresponding current results.
 6. Optionally log in as `demo_candidate`, open `/can/copilot`, and ask a Labor Code question to check the chat path. Accounts are separate from the `owner_demo` / `candidate_demo` frontend mock fixtures.

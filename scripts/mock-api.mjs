@@ -1,3 +1,4 @@
+import { createDemoJob, demoAnalysis } from "./mock-jd.mjs";
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 
@@ -35,6 +36,14 @@ export const MOCK_ACCOUNTS = [
     firstName: "Quản trị",
     lastName: "Nguyễn",
     role: "STAFF",
+  },
+  {
+    id: 5,
+    username: "jd_demo",
+    email: "jd@example.test",
+    firstName: "Hà",
+    lastName: "Trần",
+    role: "USER",
   },
 ];
 
@@ -800,7 +809,7 @@ export function createMockApiServer() {
     approvalEligible: row.state === "PENDING_REVIEW",
     validationIssues: [],
   }));
-  const staffJobPage = (rows, url) => {
+  const jobPage = (rows, url) => {
     const page = Math.max(0, Number(url.searchParams.get("page")) || 0);
     const size = Math.min(20, Math.max(1, Number(url.searchParams.get("size")) || 20));
     const totalElements = rows.length;
@@ -1265,6 +1274,21 @@ export function createMockApiServer() {
       verifiedAt: null,
       verifiedBy: null,
     },
+    {
+      id: 100,
+      ownerId: 5,
+      name: "Công ty An Bình (mẫu)",
+      taxCode: "0101234500",
+      email: "jd@example.test",
+      registrationCertificateUrl: "http://localhost:5137/api/mock/certificate.pdf",
+      verificationStatus: "VERIFIED",
+      rejectionReason: null,
+      version: 1,
+      createdAt: "2026-11-01T02:00:00Z",
+      updatedAt: "2026-11-02T02:00:00Z",
+      verifiedAt: "2026-11-02T02:00:00Z",
+      verifiedBy: 4,
+    },
   ];
   function userDto(user) {
     const { password, emailVerified, phone, ...dto } = user;
@@ -1288,6 +1312,12 @@ export function createMockApiServer() {
     refreshTokens.set(refreshToken, user.id);
     return { accessToken, refreshToken, tokenType: "Bearer", expiresIn: 900, user: userDto(user) };
   }
+  const demoJob = createDemoJob();
+  const revision = demoJob.workingRevision;
+  let savedAnalysis = demoAnalysis(revision);
+  const jobsPath = "/api/companies/me/jobs";
+  const jobPath = `${jobsPath}/${demoJob.id}`;
+  const scanPath = `/api/jobs/${demoJob.id}/revisions/${revision.id}/scans`;
   return createServer(async (req, res) => {
     const url = new URL(req.url, "http://localhost");
     const path = url.pathname.replace(/^\/api\/staff\/companies(?=\/|$)/, "/api/admin/companies");
@@ -1497,10 +1527,6 @@ export function createMockApiServer() {
         return;
       }
     }
-    if (req.method === "GET" && /^\/api\/jobs\/\d+\/revisions\/\d+\/scans\/latest$/.test(path)) {
-      send(200, "Latest scan retrieved successfully", null);
-      return;
-    }
     if (req.method === "GET" && path === "/api/jobs/search") {
       const keyword = (url.searchParams.get("keyword") || "").trim().toLowerCase();
       const location = (url.searchParams.get("location") || "").trim().toLowerCase();
@@ -1684,6 +1710,67 @@ export function createMockApiServer() {
       session && session.expiresAt > Date.now() && users.find((user) => user.id === session.userId);
     if (!user || stateOf(user) !== "ACTIVE") {
       send(401, "Vui lòng đăng nhập để tiếp tục.");
+      return;
+    }
+    const latestScan = req.method === "GET" && path === `${scanPath}/latest`;
+    const requestScan = req.method === "POST" && path === scanPath;
+    if (
+      path === jobsPath ||
+      path === jobPath ||
+      path.startsWith(`${jobPath}/`) ||
+      latestScan ||
+      requestScan
+    ) {
+      if (membership(user)?.companyId !== demoJob.companyId) {
+        send(403, "Company access required");
+        return;
+      }
+      if (req.method === "GET" && path === jobsPath) {
+        const status = url.searchParams.get("status");
+        const keyword = url.searchParams.get("keyword")?.trim().toLowerCase() ?? "";
+        const matches =
+          (!status || status === demoJob.status) &&
+          url.searchParams.get("needsReassignment") !== "true" &&
+          (revision.content.title ?? "").toLowerCase().includes(keyword);
+        send(200, "Jobs", jobPage(matches ? [demoJob] : [], url));
+        return;
+      }
+      if (req.method === "GET" && path === jobPath) {
+        send(200, "Job", demoJob);
+        return;
+      }
+      if (req.method === "GET" && path === `${jobPath}/revisions`) {
+        send(200, "Revisions", jobPage([revision], url));
+        return;
+      }
+      const saveDraft = req.method === "PUT" && path === `${jobPath}/draft`;
+      if (saveDraft || latestScan || requestScan) {
+        const version = latestScan
+          ? Number(url.searchParams.get("expectedRevisionVersion"))
+          : body?.expectedRevisionVersion;
+        if (
+          version !== revision.version ||
+          (saveDraft && body.expectedJobVersion !== demoJob.version)
+        ) {
+          send(409, "40022 CONCURRENT_MODIFICATION");
+          return;
+        }
+        if (saveDraft) {
+          revision.content = body.content;
+          revision.version++;
+          demoJob.version++;
+          demoJob.updatedAt = new Date().toISOString();
+          savedAnalysis = null;
+          send(200, "Draft saved", demoJob);
+          return;
+        }
+        if (requestScan) savedAnalysis ??= demoAnalysis(revision);
+        send(200, "Demo analysis", savedAnalysis);
+        return;
+      }
+    }
+    if (req.method === "GET" && /^\/api\/jobs\/\d+\/revisions\/\d+\/scans\/latest$/.test(path)) {
+      send(200, "Latest scan retrieved successfully", null);
       return;
     }
     if (req.method === "GET" && path === "/api/auth/me") {
@@ -2386,7 +2473,7 @@ export function createMockApiServer() {
               row.companyName.toLowerCase().includes(keyword),
           )
           .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt) || b.id - a.id);
-        send(200, "Staff job revisions retrieved successfully", staffJobPage(rows, url));
+        send(200, "Staff job revisions retrieved successfully", jobPage(rows, url));
         return;
       }
       const scanMatch = /^\/api\/staff\/job-revisions\/(\d+)\/scans\/latest$/.exec(path);
@@ -2444,7 +2531,7 @@ export function createMockApiServer() {
         const rows = staffJobRevisions
           .filter((row) => row.jobId === Number(jobHistoryMatch[1]))
           .sort((a, b) => b.revisionNumber - a.revisionNumber);
-        send(200, "Job revisions retrieved successfully", staffJobPage(rows, url));
+        send(200, "Job revisions retrieved successfully", jobPage(rows, url));
         return;
       }
     }

@@ -875,11 +875,22 @@ test("recruiter follows another user's analysis without requesting a scan", asyn
   await expect(page.getByRole("button", { name: "Kiểm tra nội dung với AI" })).toBeEnabled();
   await expect(page.locator(".jp-scan-status")).toContainText("Đang phân tích", { timeout: 15000 });
   await expect(page.locator(".jp-content-view mark")).toHaveText("Chỉ tuyển nam");
-  await expect(page.locator(".jp-scan-full-report > summary")).toBeVisible();
+  await expect(page.locator(".jp-scan-note")).toBeVisible();
   await page.screenshot({ path: info.outputPath("shared-report-desktop.png") });
   await page.reload();
   await expect(page.locator(".jp-content-view mark")).toHaveText("Chỉ tuyển nam");
+  await page.getByRole("button", { name: "Xem kết quả" }).press("Enter");
+  await expect(page.locator(".jp-scan-warnings")).toBeVisible();
+  await page.getByRole("button", { name: "Ẩn kết quả" }).click();
   expect(requests).toBe(0);
+  await page.route("**/api/jobs/83/revisions/91/scans", (route) => {
+    expect(route.request().method()).toBe("POST");
+    requests++;
+    return route.fulfill({ json: { data: scanFixture() } });
+  });
+  await page.getByRole("button", { name: "Phân tích lại" }).click();
+  await expect.poll(() => requests).toBe(1);
+  await expect(page.getByRole("button", { name: "Xem kết quả" })).toBeVisible();
 });
 
 test("current JD shows inline AI results without a right-side analysis panel", async ({
@@ -924,9 +935,9 @@ test("current JD shows inline AI results without a right-side analysis panel", a
   await expect(inline).toContainText("Ngày tra cứu: 12/11/2026");
   await expect(inline).toContainText("Phiên bản từ 01/01/2026");
   const highlight = (await page.locator(".jp-content-view mark").boundingBox())!;
-  const expand = (await inline.locator("summary").first().boundingBox())!;
-  expect(expand.y).toBeGreaterThanOrEqual(highlight.y + highlight.height);
-  expect(expand.y - highlight.y - highlight.height).toBeLessThan(24);
+  const expand = (await inline.boundingBox())!;
+  expect(expand.y + expand.height).toBeLessThanOrEqual(highlight.y);
+  expect(highlight.y - expand.y - expand.height).toBeLessThan(24);
   await expect(inline).toHaveAttribute("open", "");
   await expect(inline.locator(".jp-inline-finding-explanation")).toContainText(
     "Yêu cầu về giới tính cần được kiểm tra",
@@ -942,7 +953,7 @@ test("current JD shows inline AI results without a right-side analysis panel", a
   await inline.locator(".jp-inline-citation summary").press("Enter");
   await expect(inline.locator("blockquote")).toBeVisible();
   await expect(page.getByText("Xem báo cáo phân tích đầy đủ", { exact: true })).toHaveCount(0);
-  await expect(page.locator(".jp-scan").getByRole("button")).toHaveCount(1);
+  await expect(page.locator(".jp-scan").getByRole("button")).toHaveCount(2);
   await page.screenshot({ path: testInfo.outputPath("jd-analysis-result.png") });
   await page.getByRole("button", { name: "Soạn tin", exact: true }).click();
   await page.getByLabel("Chức danh công việc", { exact: true }).fill("Nội dung đang sửa");
@@ -951,7 +962,7 @@ test("current JD shows inline AI results without a right-side analysis panel", a
   await expect(page.locator(".jp-analysis-count")).toHaveText("Kết quả cần cập nhật");
 });
 
-test("inline results expand independently beneath each highlighted paragraph", async ({ page }) => {
+test("inline results expand independently above each highlighted paragraph", async ({ page }) => {
   const description = "Chỉ tuyển nam dưới 30 tuổi.\n\nThử việc 90 ngày.";
   await mockJobs(page, [makeJob({ ...completeContent, description })]);
   const scan = scanFixture();
@@ -980,9 +991,9 @@ test("inline results expand independently beneath each highlighted paragraph", a
   await expect(passages).toHaveCount(2);
   for (const passage of await passages.all()) {
     const mark = (await passage.locator("mark").boundingBox())!;
-    const summary = (await passage.locator(".jp-inline-finding > summary").boundingBox())!;
-    expect(summary.y).toBeGreaterThanOrEqual(mark.y + mark.height);
-    expect(summary.y - mark.y - mark.height).toBeLessThan(24);
+    const summary = (await passage.locator(".jp-inline-finding").boundingBox())!;
+    expect(summary.y + summary.height).toBeLessThanOrEqual(mark.y);
+    expect(mark.y - summary.y - summary.height).toBeLessThan(24);
     await expect(passage.locator(".jp-inline-finding")).toHaveAttribute("open", "");
     await expect(passage.locator(".jp-inline-finding-explanation")).toBeVisible();
   }
@@ -991,7 +1002,7 @@ test("inline results expand independently beneath each highlighted paragraph", a
   await expect(passages.last().locator(".jp-inline-finding-explanation")).toBeVisible();
 });
 
-test("each finding in one paragraph is followed immediately by its own result and open quotation", async ({
+test("each finding in one paragraph is preceded immediately by its own result and open quotation", async ({
   page,
 }, testInfo) => {
   const first = "Ứng viên phải nộp bản chính CCCD và công ty giữ trong suốt thời gian làm việc.";
@@ -1108,7 +1119,7 @@ test("revision analysis polls with POST, displays warnings and safe Unicode snap
   await page.getByRole("button", { name: "Kiểm tra nội dung với AI", exact: true }).click();
   await expect(page.locator(".jp-scan-status")).toContainText("Đang chờ phân tích");
   await expect(page.locator(".jp-scan-full-report")).toBeVisible({ timeout: 10000 });
-  await page.locator(".jp-scan-full-report > summary").press("Enter");
+  await page.locator(".jp-scan-toggle").press("Enter");
   await expect(page.locator(".jp-scan-warnings")).toContainText("Cần đối chiếu");
   await page.locator(".jp-scan-citation > summary").press("Enter");
   await expect(page.locator(".jp-scan-citation")).toContainText("Ngày tra cứu: 12/11/2026");
@@ -1200,12 +1211,8 @@ test("stub and outdated results remain labeled and never annotate current JD", a
   await login(page, "owner_demo", true);
   await page.goto("/rec/jobs?jobId=83");
   await page.getByRole("button", { name: "Kiểm tra nội dung với AI", exact: true }).click();
-  await expect(page.locator(".jp-scan-full-report > summary")).toContainText(
-    "Stub: chưa phân tích AI",
-  );
-  await expect(page.locator(".jp-scan-full-report > summary")).toContainText(
-    "Kết quả cần cập nhật",
-  );
+  await expect(page.locator(".jp-scan-note")).toContainText("Stub: chưa phân tích AI");
+  await expect(page.locator(".jp-scan-note")).toContainText("Kết quả cần cập nhật");
   await expect(page.locator(".jp-content-view mark")).toHaveCount(0);
 });
 
@@ -1271,7 +1278,9 @@ test("leaving the JD cancels queued analysis polling", async ({ page }) => {
 test("saved editor analysis starts only on request and exposes its complete report", async ({
   page,
 }, info) => {
-  await mockJobs(page);
+  await mockJobs(page, [
+    makeJob({ ...completeContent, description: "Chỉ tuyển nam dưới 30 tuổi." }),
+  ]);
   let requests = 0;
   await page.route("**/api/jobs/83/revisions/91/scans", (route) => {
     requests++;
@@ -1285,7 +1294,14 @@ test("saved editor analysis starts only on request and exposes its complete repo
   expect(requests).toBe(0);
   await page.getByRole("button", { name: "Kiểm tra nội dung với AI", exact: true }).click();
   await expect(page.locator(".jp-editor-analysis-slot .jp-scan-full-report")).toBeVisible();
-  await page.locator(".jp-editor-analysis-slot .jp-scan-full-report > summary").press("Enter");
+  const mark = page.locator(".jp-editor-mark");
+  await mark.evaluate((node) => node.scrollIntoView({ block: "center" }));
+  await mark.hover();
+  const popup = page.locator(".jp-editor-analysis-popup");
+  await expect(popup).toBeVisible();
+  const box = (await popup.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual((await mark.boundingBox())!.y);
+  await page.locator(".jp-editor-analysis-slot .jp-scan-toggle").press("Enter");
   await expect(page.locator(".jp-scan-warnings")).toContainText("Cần đối chiếu");
   await page.locator(".jp-scan-disclosure > summary").press("Enter");
   await expect(page.locator(".jp-scan-snapshot")).toContainText("😀 Chỉ tuyển nam");
@@ -1294,8 +1310,24 @@ test("saved editor analysis starts only on request and exposes its complete repo
   await expect(page.locator(".jp-editor-analysis-status")).toContainText(
     "Lưu thay đổi trước khi phân tích",
   );
-  await expect(
-    page.getByRole("button", { name: "Kiểm tra nội dung với AI", exact: true }),
-  ).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Phân tích lại", exact: true })).toBeDisabled();
   expect(requests).toBe(1);
+});
+
+test("seeded recruiter JD opens with two cited findings and supports reruns", async ({ page }) => {
+  await login(page, "jd_demo", true);
+  await page.goto("/rec/jobs");
+  await page.getByText("Nhân viên bảo vệ · JD mẫu", { exact: true }).first().click();
+  await expect(page.locator(".jp-inline-passage")).toHaveCount(2);
+  await expect(page.locator(".jp-inline-citation blockquote")).toHaveCount(2);
+  await page.getByRole("button", { name: "Xem kết quả" }).click();
+  await expect(page.locator(".jp-scan-warnings")).toContainText("Dữ liệu minh họa");
+  const response = page.waitForResponse(
+    (r) => r.url().endsWith("/9119/scans") && r.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "Phân tích lại" }).click();
+  expect((await response).status()).toBe(200);
+  await expect(page.locator(".jp-inline-mark")).toHaveCount(2);
+  await page.reload();
+  await expect(page.locator(".jp-inline-mark")).toHaveCount(2);
 });

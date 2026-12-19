@@ -127,30 +127,28 @@ function annotate(findings: ScanFinding[]) {
         )
       )
         continue;
-      const endings = new Map<number, number[]>();
+      const starts = new Map<number, number[]>();
       for (const range of ranges) {
         if (range.start >= bounds.end || range.end <= bounds.start) continue;
-        const after = Math.min(range.end, bounds.end);
-        const punctuation = text.slice(after, bounds.end).search(/[.!?](?=\s|$)/);
-        const alreadyEnded =
-          /[.!?]/.test(text[after - 1]) && (after === bounds.end || /\s/.test(text[after]));
-        const end = alreadyEnded ? after : punctuation < 0 ? bounds.end : after + punctuation + 1;
-        endings.set(end, [...(endings.get(end) ?? []), range.index]);
+        // Keep preceding sentences outside the annotation, even in a single paragraph.
+        const before = text.slice(bounds.start, Math.max(bounds.start, range.start));
+        const sentence = before.split(/(?<=[.!?])\s+|\n/).at(-1) ?? "";
+        const start = bounds.start + before.length - sentence.length;
+        starts.set(start, [...(starts.get(start) ?? []), range.index]);
       }
-      if (!endings.size) continue;
-      const cuts = [...new Set([...endings.keys(), bounds.end])].sort((a, b) => a - b);
-      let from = bounds.start;
+      if (!starts.size) continue;
+      const cuts = [...new Set([bounds.start, ...starts.keys(), bounds.end])].sort((a, b) => a - b);
       const chunks: Element[] = [];
-      for (const end of cuts) {
-        while (from < end && /\s/.test(text[from])) from++;
-        if (from >= end) continue;
+      for (let i = 0; i < cuts.length - 1; i++) {
+        const from = cuts[i];
+        const end = cuts[i + 1];
+        if (!text.slice(from, end).trim()) continue;
         chunks.push({
           type: "element",
           tagName: "p",
-          properties: { ...block.properties, dataFindingIds: (endings.get(end) ?? []).join(",") },
+          properties: { ...block.properties, dataFindingIds: (starts.get(from) ?? []).join(",") },
           children: sliceInline(block.children, from - bounds.start, end - bounds.start),
         });
-        from = end;
       }
       if (block.tagName === "li") {
         delete block.properties.dataFindingIds;
@@ -183,7 +181,6 @@ function Passage({
   if (!indices.length) return listItem ? <li>{children}</li> : <p>{children}</p>;
   return (
     <Tag className="jp-inline-passage">
-      <div className="jp-inline-passage-text">{children}</div>
       <div className="jp-inline-findings" aria-label="Phân tích AI">
         {indices.map((index) => {
           const finding = findings[index];
@@ -224,6 +221,7 @@ function Passage({
           );
         })}
       </div>
+      <div className="jp-inline-passage-text">{children}</div>
     </Tag>
   );
 }

@@ -1,4 +1,4 @@
-import { datedCitation, type Availability } from "./citationTimeline.ts";
+import { datedCitation, isVersionReference, type Availability } from "./citationTimeline.ts";
 import { authenticatedRequest } from "./auth.ts";
 import { ApiError } from "./api.ts";
 export interface LegalChatCitation {
@@ -12,9 +12,9 @@ export interface LegalChatCitation {
   versionValidTo?: string | null;
   availability?: Availability;
   lookupDate?: string;
-  quote: string;
-  quoteGrounded: boolean;
-  effectiveStatus: string;
+  quote?: string | null;
+  quoteGrounded?: boolean | null;
+  effectiveStatus?: string | null;
   applicability: "VERIFIED" | "UNVERIFIED";
 }
 export interface LegalChatReport {
@@ -58,11 +58,14 @@ export async function askLegalQuestion(
     !report.citations.every(
       (citation) =>
         citation &&
-        [citation.nodeId, citation.label, citation.documentNumber, citation.quote].every(
+        [citation.nodeId, citation.label, citation.documentNumber].every(
           (value) => typeof value === "string" && value.trim(),
         ) &&
-        citation.quoteGrounded === true &&
-        typeof citation.effectiveStatus === "string" &&
+        (isVersionReference(citation) ||
+          (typeof citation.quote === "string" &&
+            citation.quote.trim() &&
+            citation.quoteGrounded === true)) &&
+        (citation.effectiveStatus == null || typeof citation.effectiveStatus === "string") &&
         ["VERIFIED", "UNVERIFIED"].includes(citation.applicability),
     )
   ) {
