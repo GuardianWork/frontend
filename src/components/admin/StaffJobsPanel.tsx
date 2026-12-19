@@ -143,7 +143,6 @@ export function StaffJobsPanel({ revisionId = null }: { revisionId?: number | nu
       <div className="admin-page-heading">
         <div>
           <h1>Quản lý tin tuyển dụng</h1>
-          <p>Xét duyệt tin tuyển dụng và đối chiếu các dấu hiệu AI với căn cứ pháp luật.</p>
         </div>
       </div>
       <section
@@ -153,7 +152,6 @@ export function StaffJobsPanel({ revisionId = null }: { revisionId?: number | nu
         <div className="admin-panel-heading">
           <div>
             <h2 id="staff-queue-title">Hàng đợi duyệt tin</h2>
-            <p>Mỗi dòng là một phiên bản đã gửi duyệt của tin tuyển dụng.</p>
           </div>
           <button
             className="admin-secondary-action"

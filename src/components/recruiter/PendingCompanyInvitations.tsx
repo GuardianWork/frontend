@@ -260,7 +260,7 @@ export function PendingCompanyInvitations({
           </>
         ) : (
           <p className="rounded-xl border border-warm-border p-5 text-sm text-charcoal-83">
-            Chưa có lời mời đang chờ. Dùng biểu mẫu bên trên để mời thành viên mới.
+            Chưa có lời mời đang chờ.
           </p>
         ))
       )}

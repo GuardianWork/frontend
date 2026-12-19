@@ -189,10 +189,6 @@ function RecruiterShellFrame({
           {!invitedRecruiter && (
             <div className="workspace-company-help">
               <VerificationDossierIcon className="mb-3 text-primary" size={24} />
-              <p className="text-sm font-semibold">Xây dựng uy tín doanh nghiệp</p>
-              <p className="mt-2 text-xs leading-5 text-charcoal-83">
-                Hoàn thiện hồ sơ để ứng viên an tâm kết nối với bạn.
-              </p>
               <Link
                 to="/rec/verification"
                 onClick={() => setMenuOpen(false)}

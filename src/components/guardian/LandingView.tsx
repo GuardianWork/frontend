@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { searchPublicJobs } from "@/services/publicJobs";
-import { toPublicJobItem } from "@/lib/public-job-item";
+import { formatJobSalary, toPublicJobItem } from "@/lib/public-job-item";
 import { useQuery } from "@tanstack/react-query";
 import { jobSearch } from "@/lib/job-search";
 import { useAuthUserState } from "@/hooks/useAuthUser";
@@ -119,11 +119,11 @@ export function LandingView() {
           <div className="career-container">
             <div className="career-hero__intro">
               <div className="career-hero__copy">
-                <h1>{en ? "Your next opportunity" : "Công việc tiếp theo"}</h1>
+                <h1>{en ? "Find your next job" : "Tìm việc trên toàn quốc"}</h1>
                 <p className="career-hero__description">
                   {en
-                    ? "Explore jobs across Vietnam, prepare your profile and connect with employers."
-                    : "Tìm việc đa ngành tại Việt Nam, chuẩn bị hồ sơ và kết nối với nhà tuyển dụng."}
+                    ? "Compare salaries and job requirements before you apply."
+                    : "So sánh mức lương và yêu cầu trước khi ứng tuyển."}
                 </p>
               </div>
               <GuardianIllustration name="careers" className="guardian-art--landing" />
@@ -176,26 +176,12 @@ export function LandingView() {
         </section>
         <section className="career-container career-jobs" aria-labelledby="opportunities-title">
           <div className="career-section-heading">
-            <div>
-              <h2 id="opportunities-title">
-                {en ? "Explore your next opportunity" : "Cơ hội việc làm"}
-              </h2>
-              <p>
-                {en
-                  ? "Opportunities across industries, with salary and company information in one place."
-                  : "Việc làm đa ngành, mức lương và thông tin doanh nghiệp trong một nơi."}
-              </p>
-            </div>
+            <h2 id="opportunities-title">{en ? "Open positions" : "Việc làm đang tuyển"}</h2>
             <Link to="/jobs" search={jobSearch({})} className="career-text-link">
               {en ? "View all jobs" : "Xem tất cả việc làm"}
               <ArrowRightIcon size={18} />
             </Link>
           </div>
-          <p className="career-demo-note">
-            {en
-              ? "Current openings from companies hiring on GuardianWork."
-              : "Tin tuyển dụng đang mở từ các doanh nghiệp trên GuardianWork."}
-          </p>
           {latestJobs.isPending ? (
             <>
               <p className="sr-only" role="status">
@@ -264,7 +250,7 @@ export function LandingView() {
                     <span>{job.company}</span>
                   </div>
                   <h3>{job.title}</h3>
-                  <p className="career-job__salary">{job.salaryRange}</p>
+                  <p className="career-job__salary">{formatJobSalary(job.salaryRange, en)}</p>
                   <p className="career-job__location">{job.location}</p>
                   <div className="career-job__bottom">
                     <span>{job.department}</span>
@@ -278,7 +264,7 @@ export function LandingView() {
         <section id="roles" className="career-fields" aria-labelledby="fields-title">
           <div className="career-container">
             <div className="career-section-heading">
-              <h2 id="fields-title">{en ? "Find your field" : "Khám phá theo ngành nghề"}</h2>
+              <h2 id="fields-title">{en ? "Browse by industry" : "Việc làm theo ngành"}</h2>
             </div>
             <div className="career-field-grid">
               {categories.map(({ label, en: englishLabel, query: q, detail, detailEn }) => (
@@ -293,18 +279,11 @@ export function LandingView() {
         <section className="career-container career-paths">
           <div className="career-cv">
             <GuardianIllustration name="discovery" className="guardian-art--path" />
-            <div>
-              <h2>{en ? "Prepare your profile" : "Chuẩn bị hồ sơ"}</h2>
-              <p>
-                {en
-                  ? "Keep your experience, skills and CV together for your next application."
-                  : "Tập hợp kinh nghiệm, kỹ năng và CV cho lần ứng tuyển tiếp theo."}
-              </p>
-            </div>
+            <h2>{en ? "Prepare your CV" : "Chuẩn bị hồ sơ"}</h2>
             <div className="career-upload">
               <UploadIcon size={28} aria-hidden="true" />
               <div>
-                <strong>{en ? "Try uploading your CV" : "Trải nghiệm tải CV lên"}</strong>
+                <strong>{en ? "Try selecting a CV" : "Thử chọn CV"}</strong>
                 <p id="career-cv-hint">
                   {en ? "PDF, DOC or DOCX · up to 15 MB" : "PDF, DOC hoặc DOCX · tối đa 15 MB"}
                 </p>
@@ -331,7 +310,7 @@ export function LandingView() {
                   if (!/\.(pdf|doc|docx)$/i.test(file.name) || file.size > 15 * 1024 * 1024) {
                     setUploadError(
                       en
-                        ? "Choose a PDF, DOC or DOCX smaller than 15 MB."
+                        ? "Choose a PDF, DOC or DOCX up to 15 MB."
                         : "Chọn tệp PDF, DOC hoặc DOCX không quá 15 MB.",
                     );
                     event.target.value = "";
@@ -364,58 +343,55 @@ export function LandingView() {
             )}
             <p className="career-demo-note">
               {en
-                ? "This preview selects a file locally. Continue to your profile to manage your CV."
-                : "Bản xem thử chọn tệp trên thiết bị. Vào hồ sơ để quản lý CV của bạn."}
+                ? "The file stays on your device. Manage your CV in your profile."
+                : "Tệp chưa được tải lên. Để lưu CV, hãy vào hồ sơ."}
             </p>
             <Link to="/can/profile" className="career-text-link">
-              {en ? "Go to your profile" : "Đến hồ sơ của bạn"}
+              {en ? "Go to your profile" : "Mở hồ sơ"}
               <ArrowRightIcon size={17} />
             </Link>
           </div>
           <div className="career-employer">
             <GuardianIllustration name="posting" className="guardian-art--path" />
-            <h2>
-              {dict.landing.findNextHire}
-              {dict.landing.findNextHireAccent}
-            </h2>
+            <h2>{en ? "Hire for your team" : "Tìm ứng viên"}</h2>
             <p>
               {en
-                ? "Set up your company, submit verification documents and prepare your job listings."
-                : "Thiết lập công ty, gửi hồ sơ xác minh và chuẩn bị tin tuyển dụng trong cùng một không gian."}
+                ? "Verify your company to start posting jobs."
+                : "Xác minh công ty để đăng tin tuyển dụng."}
             </p>
             <RecruiterEntryLink className="career-button" user={user}>
               {dict.landing.startHiring}
               <ArrowRightIcon size={18} aria-hidden="true" />
             </RecruiterEntryLink>
             <Link className="career-employer__secondary" to="/recruit">
-              {en ? "Explore the recruiter workspace" : "Khám phá không gian nhà tuyển dụng"}
+              {en ? "Explore the recruiter workspace" : "Tìm hiểu về tuyển dụng"}
               <ArrowRightIcon size={16} />
             </Link>
           </div>
         </section>
         <section id="how-it-works" className="career-steps">
           <div className="career-container">
-            <h2>{en ? "From discovery to application" : "Từ tìm việc đến ứng tuyển"}</h2>
+            <h2>{en ? "How to apply" : "Cách ứng tuyển"}</h2>
             <GuardianIllustration name="review" className="guardian-art--process" />
             <ol>
               {[
                 [
                   en ? "Find a role" : "Tìm vị trí phù hợp",
                   en
-                    ? "Search by title, industry or location. Read the salary, requirements and company information."
-                    : "Tìm theo vị trí, ngành nghề hoặc địa điểm. Đọc mức lương, yêu cầu và thông tin doanh nghiệp.",
+                    ? "Check the salary, location and job requirements."
+                    : "Xem mức lương, nơi làm việc và yêu cầu của từng vị trí.",
                 ],
                 [
-                  en ? "Prepare your application" : "Chuẩn bị hồ sơ ứng tuyển",
+                  en ? "Prepare your application" : "Chọn CV",
                   en
                     ? "Update your profile and choose the CV for the role."
-                    : "Cập nhật hồ sơ cá nhân và chọn CV phù hợp với vị trí.",
+                    : "Dùng CV nêu rõ kinh nghiệm phù hợp với vị trí này.",
                 ],
                 [
-                  en ? "Review before sending" : "Kiểm tra trước khi gửi",
+                  en ? "Review before sending" : "Gửi đơn",
                   en
-                    ? "Review the job and your contact details before submitting an application."
-                    : "Kiểm tra tin tuyển dụng và thông tin liên hệ trước khi gửi đơn.",
+                    ? "Check the role and your contact details before submitting."
+                    : "Kiểm tra lại vị trí ứng tuyển và thông tin liên hệ trước khi gửi.",
                 ],
               ].map(([title, body]) => (
                 <li key={title}>
@@ -429,7 +405,7 @@ export function LandingView() {
               <span>
                 {en
                   ? "Questions about employment terms? Explore Legal Copilot."
-                  : "Có câu hỏi về điều kiện lao động? Khám phá Legal Copilot."}
+                  : "Hỏi trợ lý pháp lý về quyền lợi khi đi làm"}
               </span>
               <ArrowRightIcon size={19} />
             </Link>

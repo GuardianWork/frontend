@@ -118,15 +118,10 @@ function ReportInbox() {
       <div className="admin-page-heading">
         <div>
           <h1>Báo cáo vi phạm</h1>
-          <p>
-            Báo cáo do ứng viên gửi được lưu trên hệ thống. Mở chi tiết để đọc nội dung, xem bằng
-            chứng và cập nhật bước xử lý.
-          </p>
         </div>
       </div>
       <p className="staff-reports-source" role="note">
-        <strong>Dữ liệu từ hệ thống.</strong> Mọi thay đổi trạng thái đều được lưu trên máy chủ và
-        ghi vào nhật ký kiểm toán.
+        <strong>Dữ liệu từ hệ thống.</strong> Nhật ký kiểm toán ghi lại mọi thay đổi trạng thái.
       </p>
 
       <section aria-labelledby="reports-inbox-title">

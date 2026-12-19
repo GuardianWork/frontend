@@ -150,9 +150,6 @@ function CompanyMembersPage() {
           <p className="mt-2 text-sm text-charcoal-83 [overflow-wrap:anywhere]">
             {membership?.companyName || "Không gian doanh nghiệp"}
           </p>
-          <p className="mt-3 text-sm text-charcoal-83">
-            Quản lý thành viên công ty và gửi lời mời tham gia.
-          </p>
         </div>
         {membership && (
           <span className="rounded-full bg-surface-container px-4 py-2 text-sm font-semibold">
@@ -224,8 +221,7 @@ function CompanyMembersPage() {
           </button>
         </div>
         <p className="mt-3 text-sm text-charcoal-83">
-          Thành viên mới có vai trò Nhà tuyển dụng. Hệ thống sẽ gửi liên kết lời mời qua email. Việc
-          tạo lời mời chưa cấp quyền thành viên.
+          Người nhận chỉ có quyền Nhà tuyển dụng sau khi chấp nhận lời mời qua email.
         </p>
       </form>
       {invitationError && (

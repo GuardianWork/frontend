@@ -171,21 +171,18 @@ function AdminDashboard() {
             <Link to="/staff/jobs" className="staff-overview-tool">
               <div>
                 <strong>Tin tuyển dụng</strong>
-                <span>Duyệt tin chờ đăng, xem JD và kết quả rà soát AI.</span>
               </div>
               <ArrowRight size={17} aria-hidden="true" />
             </Link>
             <Link to="/staff/reports" className="staff-overview-tool">
               <div>
                 <strong>Báo cáo vi phạm</strong>
-                <span>Đối chiếu nội dung phản ánh và bằng chứng.</span>
               </div>
               <ArrowRight size={17} aria-hidden="true" />
             </Link>
             <Link to="/staff/accounts" className="staff-overview-tool">
               <div>
                 <strong>Tài khoản</strong>
-                <span>Kiểm tra người dùng, công ty và quyền truy cập.</span>
               </div>
               <ArrowRight size={17} aria-hidden="true" />
             </Link>
@@ -195,7 +192,7 @@ function AdminDashboard() {
         <section className="staff-overview-samples" aria-labelledby="overview-samples">
           <div>
             <h2 id="overview-samples">Chỉ số minh họa</h2>
-            <p>Các số liệu dưới đây là dữ liệu mẫu, không phản ánh hàng đợi thực tế.</p>
+            <p>Số liệu mẫu, không phản ánh hàng đợi thực tế.</p>
           </div>
           <dl>
             <div>

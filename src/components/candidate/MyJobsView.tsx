@@ -829,11 +829,6 @@ export function MyJobsView({ focusApplicationId }: { focusApplicationId?: string
       <header className="workspace-heading">
         <div>
           <h1>{en ? "My jobs" : "Công việc của tôi"}</h1>
-          <p>
-            {en
-              ? "Track every application you have sent and the current status of each one."
-              : "Theo dõi các công việc bạn đã ứng tuyển và trạng thái xử lý của từng đơn."}
-          </p>
         </div>
         <div>
           <Link to="/can/jobs" className="workspace-header-action">

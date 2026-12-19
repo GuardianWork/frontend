@@ -139,11 +139,6 @@ export function RecruiterJobsPage() {
             <header className="jp-page-header">
               <div>
                 <h1>Tin tuyển dụng</h1>
-                <p>
-                  {owner
-                    ? "Quản lý nội dung đăng tuyển và phân công người phụ trách."
-                    : "Soạn nội dung và theo dõi các tin được phân công cho bạn."}
-                </p>
               </div>
               <Link
                 className="jp-button jp-primary"
@@ -233,8 +228,7 @@ export function RecruiterJobsPage() {
                 </button>
               </div>
               <p className="jp-list-note">
-                Trạng thái xuất bản và trạng thái bản sửa được theo dõi riêng. Tin chỉ công khai sau
-                khi được duyệt.
+                Tin chỉ công khai sau khi được duyệt. Bản sửa có trạng thái riêng.
               </p>
               {!list.isError && list.data && (
                 <p className="jp-search-results" role="status">
@@ -271,13 +265,6 @@ export function RecruiterJobsPage() {
                         ? "Bắt đầu với tin tuyển dụng đầu tiên"
                         : "Chưa có tin được phân công"}
                   </h3>
-                  <p>
-                    {filtered || page
-                      ? "Thử tiêu đề khác hoặc xóa bộ lọc để xem các tin còn lại."
-                      : owner
-                        ? "Lưu bản nháp, xem trước nội dung và gửi duyệt khi đã sẵn sàng."
-                        : "Tin được chủ sở hữu phân công cho bạn sẽ xuất hiện tại đây. Bạn cũng có thể tạo tin mới."}
-                  </p>
                   {filtered || page ? (
                     <button className="jp-button" onClick={resetFilters}>
                       Xem tất cả tin

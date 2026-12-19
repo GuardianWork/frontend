@@ -545,7 +545,6 @@ function CandidateProfilePage() {
         <header className="workspace-heading">
           <div>
             <h1>{copy.pageTitle}</h1>
-            <p>{copy.intro}</p>
           </div>
           <button
             type="button"
@@ -569,9 +568,6 @@ function CandidateProfilePage() {
                     >
                       {getEditorTitle(editSection, copy)}
                     </h2>
-                    <p className="mt-1 text-sm leading-6 text-ink-2">
-                      {getEditorDescription(editSection, copy)}
-                    </p>
                     <p className="mt-2 text-xs leading-4 font-medium text-ink-3">
                       {copy.editor.requiredPrefix} <span className="font-bold text-error">*</span>{" "}
                       {copy.editor.requiredSuffix}
@@ -1195,7 +1191,7 @@ function CandidateProfilePage() {
                     {copy.editor.savedTitle}
                   </DialogTitle>
                   <DialogDescription className="mt-1 text-sm leading-6 text-ink-2">
-                    {successMessage} {copy.editor.savedBody}
+                    {successMessage}
                   </DialogDescription>
                 </div>
               </div>
@@ -1506,23 +1502,6 @@ function getEditorTitle(section: EditSection, copy: CandidateWorkspaceCopy["prof
       return copy.editor.titles.skills;
     default:
       return copy.editor.titles.all;
-  }
-}
-
-function getEditorDescription(section: EditSection, copy: CandidateWorkspaceCopy["profile"]) {
-  switch (section) {
-    case "basics":
-      return copy.editor.descriptions.basics;
-    case "about":
-      return copy.editor.descriptions.about;
-    case "experience":
-      return copy.editor.descriptions.experience;
-    case "education":
-      return copy.editor.descriptions.education;
-    case "skills":
-      return copy.editor.descriptions.skills;
-    default:
-      return copy.editor.descriptions.all;
   }
 }
 

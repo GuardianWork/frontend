@@ -45,7 +45,6 @@ const vn = {
   profile: {
     pageTitle: "Hồ sơ cá nhân",
     shellTitle: "Hồ sơ của tôi",
-    intro: "Thông tin hiển thị với nhà tuyển dụng và trạng thái hồ sơ của bạn.",
     editProfile: "Chỉnh sửa hồ sơ",
     metaNote:
       "Họ, tên, liên hệ, kỹ năng, giới thiệu, kinh nghiệm và học vấn được lưu trên tài khoản.",
@@ -174,7 +173,6 @@ const vn = {
       save: "Lưu thay đổi",
       saving: "Đang lưu…",
       savedTitle: "Đã lưu thay đổi",
-      savedBody: "Các thông tin còn lại trong hồ sơ được giữ nguyên.",
       refreshIdentityError:
         "Đã lưu nhưng chưa tải lại được danh tính. Hãy tải lại trang trước khi tiếp tục.",
       titles: {
@@ -184,15 +182,6 @@ const vn = {
         experience: "Chỉnh sửa kinh nghiệm làm việc",
         education: "Chỉnh sửa học vấn",
         skills: "Chỉnh sửa kỹ năng",
-      },
-      descriptions: {
-        all: "Cập nhật các thông tin được hiển thị nổi bật với nhà tuyển dụng.",
-        basics:
-          "Cập nhật họ, tên và số điện thoại dùng chung với tài khoản. Email đã đăng ký không thể thay đổi.",
-        about: "Viết phần giới thiệu ngắn gọn để nhà tuyển dụng hiểu điểm mạnh của bạn.",
-        experience: "Cập nhật vị trí, công ty, thời gian và mô tả công việc đã làm.",
-        education: "Bổ sung bằng cấp, cơ sở đào tạo và thời gian học tập của bạn.",
-        skills: "Thêm hoặc bớt kỹ năng chuyên môn bạn muốn nhà tuyển dụng nhìn thấy.",
       },
       success: {
         all: "Thông tin hồ sơ đã được cập nhật.",
@@ -285,7 +274,6 @@ const en: Copy = {
   profile: {
     pageTitle: "My profile",
     shellTitle: "My profile",
-    intro: "The information recruiters see and the current state of your profile.",
     editProfile: "Edit profile",
     metaNote:
       "Your name, contact details, skills, introduction, experience and education are saved to your account.",
@@ -414,7 +402,6 @@ const en: Copy = {
       save: "Save changes",
       saving: "Saving…",
       savedTitle: "Changes saved",
-      savedBody: "Your other profile details stay unchanged.",
       refreshIdentityError:
         "Saved, but your identity couldn't be refreshed. Reload the page before continuing.",
       titles: {
@@ -424,15 +411,6 @@ const en: Copy = {
         experience: "Edit work experience",
         education: "Edit education",
         skills: "Edit skills",
-      },
-      descriptions: {
-        all: "Update the details recruiters see most prominently.",
-        basics:
-          "Update the name and phone number shared with your account. Your registered email can't be changed.",
-        about: "Write a short introduction so recruiters understand your strengths.",
-        experience: "Update the role, company, dates and description of the work you've done.",
-        education: "Add your degree, institution and study dates.",
-        skills: "Add or remove the professional skills you want recruiters to see.",
       },
       success: {
         all: "Your profile has been updated.",

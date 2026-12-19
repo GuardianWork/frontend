@@ -293,7 +293,7 @@ function ActivityHistoryPage() {
       <div className="admin-page-heading">
         <div>
           <h1>Lịch sử hoạt động của tôi</h1>
-          <p>Xem lại các thao tác bạn đã thực hiện · Giờ Việt Nam (UTC+7)</p>
+          <p>Giờ Việt Nam (UTC+7)</p>
         </div>
       </div>
       <section className="admin-panel audit-panel" aria-labelledby="activity-list-title">
