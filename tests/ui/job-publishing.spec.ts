@@ -346,6 +346,7 @@ test("owner creates a guided draft, resumes progress, recovers failed save and s
     fullPage: true,
   });
   await page.getByRole("button", { name: "Xác nhận gửi duyệt" }).click();
+  await page.getByRole("button", { name: "Vẫn gửi duyệt" }).click();
   await expect(page.getByText("Đã gửi bản tin để xét duyệt.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Rút bản gửi duyệt", exact: true })).toBeVisible();
   await page.reload();
@@ -1331,3 +1332,41 @@ test("seeded recruiter JD opens with two cited findings and supports reruns", as
   await page.reload();
   await expect(page.locator(".jp-inline-mark")).toHaveCount(2);
 });
+
+for (const analyzed of [false, true]) {
+  test(`submission ${analyzed ? "accepts a current zero-finding analysis" : "asks before sending an unanalyzed JD"}`, async ({
+    page,
+  }, info) => {
+    const mock = await mockJobs(page);
+    if (analyzed)
+      await page.route("**/api/jobs/83/revisions/91/scans/latest?*", (route) => {
+        const scan = scanFixture();
+        scan.report!.findings = [];
+        scan.report!.outcome = "NO_RISKS_DETECTED";
+        return route.fulfill({ json: { data: scan } });
+      });
+    await login(page, "owner_demo", true);
+    await page.goto("/rec/jobs?jobId=83");
+    await page.getByRole("button", { name: "Soạn tin", exact: true }).click();
+    await page.getByRole("button", { name: "Lưu và xem trước" }).click();
+    if (analyzed) {
+      // Saving changes the fixture version but not its content.
+      await expect(page.locator(".jp-scan-note")).toBeVisible();
+    }
+    await page.getByRole("button", { name: "Xác nhận gửi duyệt" }).click();
+    if (!analyzed) {
+      const dialog = page.getByRole("alertdialog");
+      await expect(dialog).toContainText("chưa có kết quả phân tích AI");
+      expect(mock.writes.filter((w) => w.path.endsWith("/submit"))).toHaveLength(0);
+      await expect(dialog.getByRole("button", { name: "Quay lại chỉnh sửa" })).toBeFocused();
+      await page.screenshot({ path: info.outputPath("unanalyzed-jd-confirmation-desktop.png") });
+      await dialog.getByRole("button", { name: "Quay lại chỉnh sửa" }).click();
+      await expect(page.getByRole("button", { name: "Lưu và xem trước" })).toBeVisible();
+      await page.getByRole("button", { name: "Lưu và xem trước" }).click();
+      await page.getByRole("button", { name: "Xác nhận gửi duyệt" }).click();
+      await page.getByRole("button", { name: "Vẫn gửi duyệt" }).click();
+    }
+    await expect(page.getByText("Đã gửi bản tin để xét duyệt.", { exact: true })).toBeVisible();
+    expect(mock.writes.filter((w) => w.path.endsWith("/submit"))).toHaveLength(1);
+  });
+}

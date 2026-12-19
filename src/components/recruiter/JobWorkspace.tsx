@@ -189,6 +189,8 @@ export function JobWorkspace({
     retry: false,
   });
   const busyRef = useRef(false);
+  const [confirmUnanalyzed, setConfirmUnanalyzed] = useState(false);
+  const submitTrigger = useRef<HTMLButtonElement>(null);
   const [confirmation, setConfirmation] = useState<"close" | "withdraw" | "reload" | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const blocker = useBlocker({
@@ -356,6 +358,22 @@ export function JobWorkspace({
     preview.jobVersion === job.version &&
     preview.revisionVersion === job.workingRevision?.version,
   );
+  const sendForReview = () => {
+    if (!preview || !previewCurrent || !preview.submissionEligible) return;
+    void run(async () => {
+      const updated = await submitJob(job!, preview);
+      accept(updated);
+      try {
+        sessionStorage.removeItem(`job-creation:${scope}:${updated.id}`);
+      } catch {
+        // Submission has already succeeded; cleanup is best effort.
+      }
+      setConfirmUnanalyzed(false);
+      setProgress(null);
+      setView("history");
+      setNotice("Đã gửi bản tin để xét duyệt.");
+    });
+  };
   const reload = () => {
     setConfirmation(null);
     dirtyRef.current = false;
@@ -427,7 +445,7 @@ export function JobWorkspace({
           )}
         </div>
       </header>
-      {error && !confirmation && (
+      {error && !confirmation && !confirmUnanalyzed && (
         <div id="job-workspace-error" className="jp-feedback jp-error" role="alert">
           <strong>Chưa hoàn tất thao tác</strong>
           <p>{error}</p>
@@ -709,20 +727,11 @@ export function JobWorkspace({
                 )}
                 <button
                   className="jp-button jp-primary"
+                  ref={submitTrigger}
                   disabled={busy || !preview.submissionEligible || !previewCurrent}
                   onClick={() => {
-                    void run(async () => {
-                      const updated = await submitJob(job!, preview);
-                      accept(updated);
-                      try {
-                        sessionStorage.removeItem(`job-creation:${scope}:${updated.id}`);
-                      } catch {
-                        // Submission has already succeeded; cleanup is best effort.
-                      }
-                      setProgress(null);
-                      setView("history");
-                      setNotice("Đã gửi bản tin để xét duyệt.");
-                    });
+                    if (!analysisCurrent) setConfirmUnanalyzed(true);
+                    else sendForReview();
                   }}
                 >
                   <Send size={16} aria-hidden="true" />
@@ -886,6 +895,48 @@ export function JobWorkspace({
           returnFocus={editTrigger.current}
         />
       )}
+      <AlertDialog
+        open={confirmUnanalyzed}
+        onOpenChange={(open) => {
+          if (!busy) setConfirmUnanalyzed(open);
+        }}
+      >
+        <AlertDialogContent
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            submitTrigger.current?.focus();
+          }}
+        >
+          <AlertDialogTitle>Gửi duyệt khi chưa có kết quả phân tích AI?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Phiên bản JD này chưa có kết quả phân tích AI hiện hành. Bạn có thể quay lại chỉnh sửa
+            và kiểm tra nội dung, hoặc gửi nguyên bản cho đội ngũ nền tảng xét duyệt.
+          </AlertDialogDescription>
+          {error && (
+            <p role="alert" className="text-sm text-red-700">
+              {error}
+            </p>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              disabled={busy}
+              onClick={() => {
+                if (guided) moveStep(1);
+                else changeView("edit");
+              }}
+            >
+              Quay lại chỉnh sửa
+            </AlertDialogCancel>
+            <button
+              className="jp-button jp-primary"
+              disabled={busy || !previewCurrent || !preview?.submissionEligible}
+              onClick={sendForReview}
+            >
+              {busy ? "Đang gửi duyệt…" : "Vẫn gửi duyệt"}
+            </button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog
         open={confirmation !== null}
         onOpenChange={(open) => {
