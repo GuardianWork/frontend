@@ -346,6 +346,7 @@ test("owner creates a guided draft, resumes progress, recovers failed save and s
     fullPage: true,
   });
   await page.getByRole("button", { name: "Xác nhận gửi duyệt" }).click();
+  await page.getByRole("button", { name: "Vẫn gửi duyệt" }).click();
   await expect(page.getByText("Đã gửi bản tin để xét duyệt.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Rút bản gửi duyệt", exact: true })).toBeVisible();
   await page.reload();
@@ -1275,6 +1276,57 @@ test("leaving the JD cancels queued analysis polling", async ({ page }) => {
   expect(requests).toBe(stoppedAt);
 });
 
+test("guided description keeps analysis beside the title and feedback inside the editor", async ({
+  page,
+}, info) => {
+  const mock = await mockJobs(page, []);
+  await login(page, "owner_demo", true);
+  await page.goto("/rec/jobs?create=true");
+  await page.getByLabel("Chức danh công việc", { exact: true }).fill("Chuyên viên vận hành");
+  await page
+    .getByRole("combobox", { name: "Loại công việc", exact: true })
+    .selectOption("FULL_TIME");
+  await page
+    .getByRole("combobox", { name: "Hình thức làm việc", exact: true })
+    .selectOption("ONSITE");
+  await page.getByLabel("Địa điểm làm việc", { exact: true }).fill(completeContent.location!);
+  await page.getByLabel("Hạn ứng tuyển", { exact: true }).fill("2099-12-01");
+  let requests = 0;
+  await page.route("**/api/jobs/83/revisions/91/scans/latest?*", (route) =>
+    route.fulfill({ json: { data: null } }),
+  );
+  await page.route("**/api/jobs/83/revisions/91/scans", (route) => {
+    const version = mock.getJobs()[0].workingRevision!.version;
+    return route.fulfill({
+      json: { data: scanFixture(++requests === 1 ? "FAILED" : "COMPLETED", version) },
+    });
+  });
+  const next = page.getByRole("button", { name: "Tiếp tục", exact: true });
+  await next.click();
+  const row = page.locator(".jp-description-heading-row");
+  const action = row.getByRole("button");
+  const field = page.locator(".job-description-field");
+  await expect(action).toBeDisabled();
+  await field.getByRole("textbox").fill("Chỉ tuyển nam dưới 30 tuổi.");
+  await page.getByRole("button", { name: "Lưu bản nháp", exact: true }).click();
+  await expect(action).toBeEnabled();
+  expect(requests).toBe(0);
+  await action.press("Enter");
+  await expect(field.getByRole("status")).toContainText("Không thể hoàn tất phân tích");
+  await expect(page.getByText(/Không thể hoàn tất phân tích/)).toHaveCount(1);
+  await expect(page.locator(".jp-scan")).toHaveCount(0);
+  const title = (await row.locator("h3").boundingBox())!;
+  const button = (await action.boundingBox())!;
+  expect(Math.abs(title.y + title.height / 2 - button.y - button.height / 2)).toBeLessThan(2);
+  await page.screenshot({ path: info.outputPath("guided-analysis.png") });
+  await action.click();
+  await expect(field.locator(".jp-editor-mark")).toHaveText("Chỉ tuyển nam");
+  await expect(field.getByRole("status")).toContainText("1 phát hiện");
+  await next.click();
+  await expect(page.locator(".jp-scan, .jp-editor-analysis-slot")).toHaveCount(0);
+  expect(requests).toBe(2);
+});
+
 test("saved editor analysis starts only on request and exposes its complete report", async ({
   page,
 }, info) => {
@@ -1331,3 +1383,41 @@ test("seeded recruiter JD opens with two cited findings and supports reruns", as
   await page.reload();
   await expect(page.locator(".jp-inline-mark")).toHaveCount(2);
 });
+
+for (const analyzed of [false, true]) {
+  test(`submission ${analyzed ? "accepts a current zero-finding analysis" : "asks before sending an unanalyzed JD"}`, async ({
+    page,
+  }, info) => {
+    const mock = await mockJobs(page);
+    if (analyzed)
+      await page.route("**/api/jobs/83/revisions/91/scans/latest?*", (route) => {
+        const scan = scanFixture();
+        scan.report!.findings = [];
+        scan.report!.outcome = "NO_RISKS_DETECTED";
+        return route.fulfill({ json: { data: scan } });
+      });
+    await login(page, "owner_demo", true);
+    await page.goto("/rec/jobs?jobId=83");
+    await page.getByRole("button", { name: "Soạn tin", exact: true }).click();
+    await page.getByRole("button", { name: "Lưu và xem trước" }).click();
+    if (analyzed) {
+      // Saving changes the fixture version but not its content.
+      await expect(page.locator(".jp-scan-note")).toBeVisible();
+    }
+    await page.getByRole("button", { name: "Xác nhận gửi duyệt" }).click();
+    if (!analyzed) {
+      const dialog = page.getByRole("alertdialog");
+      await expect(dialog).toContainText("chưa có kết quả phân tích AI");
+      expect(mock.writes.filter((w) => w.path.endsWith("/submit"))).toHaveLength(0);
+      await expect(dialog.getByRole("button", { name: "Quay lại chỉnh sửa" })).toBeFocused();
+      await page.screenshot({ path: info.outputPath("unanalyzed-jd-confirmation-desktop.png") });
+      await dialog.getByRole("button", { name: "Quay lại chỉnh sửa" }).click();
+      await expect(page.getByRole("button", { name: "Lưu và xem trước" })).toBeVisible();
+      await page.getByRole("button", { name: "Lưu và xem trước" }).click();
+      await page.getByRole("button", { name: "Xác nhận gửi duyệt" }).click();
+      await page.getByRole("button", { name: "Vẫn gửi duyệt" }).click();
+    }
+    await expect(page.getByText("Đã gửi bản tin để xét duyệt.", { exact: true })).toBeVisible();
+    expect(mock.writes.filter((w) => w.path.endsWith("/submit"))).toHaveLength(1);
+  });
+}

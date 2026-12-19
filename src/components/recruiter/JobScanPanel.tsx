@@ -164,6 +164,7 @@ export function JobScanPanel({
   compact = false,
   editorMode = false,
   editorTarget,
+  actionTarget,
   autoReady = false,
 }: {
   job: Job | null;
@@ -176,6 +177,7 @@ export function JobScanPanel({
   onResult?: (scan: ScanView | null, outdated: boolean, viewedVersion?: number) => void;
   compact?: boolean;
   editorMode?: boolean;
+  actionTarget?: HTMLElement | null;
   editorTarget?: HTMLElement | null;
   autoReady?: boolean;
 }) {
@@ -203,19 +205,20 @@ export function JobScanPanel({
   const [expandedScan, setExpandedScan] = useState<ScanView | null>(null);
   const completed = scan?.status === "COMPLETED";
   const expanded = completed && expandedScan === scan;
+  const toggle = completed && (
+    <button
+      type="button"
+      className="jp-button jp-scan-toggle"
+      aria-expanded={expanded}
+      aria-controls={reportId}
+      onClick={() => setExpandedScan(expanded ? null : scan)}
+    >
+      {expanded ? "Ẩn kết quả" : "Xem kết quả"}
+    </button>
+  );
   const actions = (
     <div className="jp-scan-actions">
-      {completed && (
-        <button
-          type="button"
-          className="jp-button jp-scan-toggle"
-          aria-expanded={expanded}
-          aria-controls={reportId}
-          onClick={() => setExpandedScan(expanded ? null : scan)}
-        >
-          {expanded ? "Ẩn kết quả" : "Xem kết quả"}
-        </button>
-      )}
+      {!editorMode && toggle}
       {(editorMode ? editable : viewedRevision) && (
         <button
           type="button"
@@ -243,52 +246,48 @@ export function JobScanPanel({
       )}
     </div>
   );
-  const result = completed ? (
-    <div className="jp-scan-full-report">
-      <p className="jp-scan-note">
-        {scan.mode === "stub" && "Stub: chưa phân tích AI · "}
-        {outdated && "Kết quả cần cập nhật · "}
-        Nếu nội dung không đổi, hệ thống có thể trả lại kết quả đã lưu.
-      </p>
-      <div id={reportId} hidden={!expanded}>
-        {expanded && <ScanResult scan={scan} outdated={outdated} />}
-      </div>
+  const reportDetails = completed && (
+    <div id={reportId} hidden={!expanded}>
+      {expanded && <ScanResult scan={scan} outdated={outdated} />}
     </div>
-  ) : (
-    scan && <ScanResult scan={scan} outdated={outdated} />
   );
   if (editorMode) {
-    const message =
-      error ||
-      (requesting
-        ? "Đang tải phân tích…"
-        : processing
-          ? "AI đang phân tích nội dung…"
-          : localEdits
-            ? "Lưu thay đổi trước khi phân tích phiên bản này."
-            : !revisionId
-              ? "Lưu bản nháp trước khi phân tích."
-              : !autoReady
-                ? "Nhập mô tả công việc để AI kiểm tra."
-                : outdated || !scan
-                  ? "Phân tích phiên bản đã lưu khi bạn sẵn sàng."
-                  : scan.status === "FAILED"
-                    ? "Chưa thể phân tích nội dung. Bạn vẫn có thể tiếp tục soạn tin."
-                    : scan.mode === "stub"
-                      ? "Chế độ thử nghiệm — chưa thực hiện phân tích AI"
-                      : `${scan.report?.findings.length ?? 0} phát hiện · Di chuột hoặc dùng Tab đến phần đánh dấu để xem.`);
-    return editorTarget
-      ? createPortal(
-          <>
-            <div className="jp-editor-analysis-status" role={error ? "alert" : "status"}>
-              <span>{message}</span>
-              {actions}
+    if (!editorTarget || !actionTarget) return null;
+    const showReport = completed && !localEdits && autoReady;
+    function editorMessage() {
+      if (!autoReady) return "Nhập mô tả công việc để AI kiểm tra.";
+      if (localEdits) return "Lưu thay đổi trước khi phân tích phiên bản này.";
+      if (!revisionId) return "Lưu bản nháp trước khi phân tích.";
+      if (error) return error;
+      if (requesting) return "Đang tải phân tích…";
+      if (!scan) return "Phân tích phiên bản đã lưu khi bạn sẵn sàng.";
+      if (outdated) return "Kết quả thuộc phiên bản trước. Hãy phân tích lại.";
+      if (processing) return states[scan.status] + "…";
+      if (scan.status === "FAILED")
+        return "Không thể hoàn tất phân tích. Bạn vẫn có thể lưu và gửi duyệt. Cùng phiên bản sẽ trả về kết quả này.";
+      if (scan.mode === "stub") return "Chế độ thử nghiệm — chưa thực hiện phân tích AI";
+      if (!scan.report) return states[scan.status];
+      return (
+        scanOutcomeLabels[scan.report.outcome] + " · " + scan.report.findings.length + " phát hiện"
+      );
+    }
+    return (
+      <>
+        {createPortal(actions, actionTarget)}
+        {createPortal(
+          <div className={showReport ? "jp-scan-full-report" : undefined}>
+            <div className="jp-editor-analysis-status">
+              <span role={error && !localEdits && autoReady ? "alert" : "status"}>
+                {editorMessage()}
+              </span>
+              {showReport && toggle}
             </div>
-            {result}
-          </>,
+            {showReport && reportDetails}
+          </div>,
           editorTarget,
-        )
-      : null;
+        )}
+      </>
+    );
   }
   return (
     <section
@@ -324,7 +323,18 @@ export function JobScanPanel({
           {error}
         </p>
       )}
-      {result}
+      {completed ? (
+        <div className="jp-scan-full-report">
+          <p className="jp-scan-note">
+            {scan.mode === "stub" && "Stub: chưa phân tích AI · "}
+            {outdated && "Kết quả cần cập nhật · "}
+            Nếu nội dung không đổi, hệ thống có thể trả lại kết quả đã lưu.
+          </p>
+          {reportDetails}
+        </div>
+      ) : (
+        scan && <ScanResult scan={scan} outdated={outdated} />
+      )}
     </section>
   );
 }

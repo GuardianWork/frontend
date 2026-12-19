@@ -1066,3 +1066,18 @@
 .jp-suspended-details .jp-content-view {
   padding: 16px 0;
 }
+
+.jp-description-heading-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.jp-description-heading-row > h3 {
+  margin: 0;
+}
+.jp-description-heading-row .jp-button {
+  color: var(--color-accent-deep);
+  border-color: var(--color-accent);
+}

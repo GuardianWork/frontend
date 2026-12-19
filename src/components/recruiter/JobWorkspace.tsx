@@ -157,6 +157,7 @@ export function JobWorkspace({
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
   const [view, setView] = useState<View>(!initialJob || guided ? "edit" : "latest");
+  const [analysisActionTarget, setAnalysisActionTarget] = useState<HTMLDivElement | null>(null);
   const [editorAnalysisTarget, setEditorAnalysisTarget] = useState<HTMLDivElement | null>(null);
   const [scanEditSequence, setScanEditSequence] = useState(0);
   const [analysis, setAnalysis] = useState<{
@@ -189,6 +190,8 @@ export function JobWorkspace({
     retry: false,
   });
   const busyRef = useRef(false);
+  const [confirmUnanalyzed, setConfirmUnanalyzed] = useState(false);
+  const submitTrigger = useRef<HTMLButtonElement>(null);
   const [confirmation, setConfirmation] = useState<"close" | "withdraw" | "reload" | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const blocker = useBlocker({
@@ -297,7 +300,7 @@ export function JobWorkspace({
     }
     if (!form?.reportValidity()) return;
     void run(async () => {
-      const updated = await persist();
+      const updated = step === 1 && job && !dirty ? job : await persist();
       if (step === 2) {
         const result = await previewJob(updated.id);
         setPreview(result);
@@ -356,6 +359,22 @@ export function JobWorkspace({
     preview.jobVersion === job.version &&
     preview.revisionVersion === job.workingRevision?.version,
   );
+  const sendForReview = () => {
+    if (!preview || !previewCurrent || !preview.submissionEligible) return;
+    void run(async () => {
+      const updated = await submitJob(job!, preview);
+      accept(updated);
+      try {
+        sessionStorage.removeItem(`job-creation:${scope}:${updated.id}`);
+      } catch {
+        // Submission has already succeeded; cleanup is best effort.
+      }
+      setConfirmUnanalyzed(false);
+      setProgress(null);
+      setView("history");
+      setNotice("Đã gửi bản tin để xét duyệt.");
+    });
+  };
   const reload = () => {
     setConfirmation(null);
     dirtyRef.current = false;
@@ -374,7 +393,8 @@ export function JobWorkspace({
       localEdits={dialogDirty || dirty}
       editSequence={scanEditSequence}
       onResult={receiveAnalysis}
-      editorMode={!guided && view === "edit"}
+      editorMode={guided || view === "edit"}
+      actionTarget={analysisActionTarget}
       editorTarget={editorAnalysisTarget}
       autoReady={Boolean(content.description?.trim())}
       compact={!guided && view === "latest"}
@@ -427,7 +447,7 @@ export function JobWorkspace({
           )}
         </div>
       </header>
-      {error && !confirmation && (
+      {error && !confirmation && !confirmUnanalyzed && (
         <div id="job-workspace-error" className="jp-feedback jp-error" role="alert">
           <strong>Chưa hoàn tất thao tác</strong>
           <p>{error}</p>
@@ -524,14 +544,12 @@ export function JobWorkspace({
               </button>
             )}
           </nav>
-          {!guided && (
-            <div
-              className="jp-detail-scan-slot"
-              hidden={view === "published" || view === "history"}
-            >
-              {scanPanel}
-            </div>
-          )}
+          <div
+            className="jp-detail-scan-slot"
+            hidden={guided || view === "edit" || view === "published" || view === "history"}
+          >
+            {scanPanel}
+          </div>
           {view === "latest" && job && (
             <div className="jp-preview">
               {newestRevision ? (
@@ -595,15 +613,18 @@ export function JobWorkspace({
               }}
             >
               <JobContentEditor
-                analysisFindings={!guided ? currentFindings : undefined}
-                analysisTargetRef={!guided ? setEditorAnalysisTarget : undefined}
+                analysisFindings={currentFindings}
+                analysisActions={<div ref={setAnalysisActionTarget} />}
+                analysisTargetRef={setEditorAnalysisTarget}
                 invalidField={invalidField}
                 step={guided ? step : undefined}
                 content={content}
                 onChange={(next) => {
                   setContent(next);
-                  if (JSON.stringify(next) !== JSON.stringify(content))
+                  if (JSON.stringify(next) !== JSON.stringify(content)) {
+                    setNotice("");
                     setScanEditSequence((value) => value + 1);
+                  }
                   setPreview(null);
                   if (
                     invalidField &&
@@ -620,8 +641,13 @@ export function JobWorkspace({
                 className={`jp-editor-footer jp-writing-footer${guided ? " jp-creation-footer" : ""}`}
               >
                 <div className="jp-actions">
-                  {!guided && (
-                    <button type="submit" formNoValidate className="jp-button" disabled={busy}>
+                  {(!guided || step === 1) && (
+                    <button
+                      type="submit"
+                      formNoValidate
+                      className="jp-button"
+                      disabled={busy || (guided && !dirty)}
+                    >
                       <Save size={16} aria-hidden="true" />
                       Lưu bản nháp
                     </button>
@@ -709,20 +735,11 @@ export function JobWorkspace({
                 )}
                 <button
                   className="jp-button jp-primary"
+                  ref={submitTrigger}
                   disabled={busy || !preview.submissionEligible || !previewCurrent}
                   onClick={() => {
-                    void run(async () => {
-                      const updated = await submitJob(job!, preview);
-                      accept(updated);
-                      try {
-                        sessionStorage.removeItem(`job-creation:${scope}:${updated.id}`);
-                      } catch {
-                        // Submission has already succeeded; cleanup is best effort.
-                      }
-                      setProgress(null);
-                      setView("history");
-                      setNotice("Đã gửi bản tin để xét duyệt.");
-                    });
+                    if (!analysisCurrent) setConfirmUnanalyzed(true);
+                    else sendForReview();
                   }}
                 >
                   <Send size={16} aria-hidden="true" />
@@ -731,7 +748,6 @@ export function JobWorkspace({
               </div>
             </div>
           )}
-          {guided && scanPanel}
           {view === "published" && job && <PublishedContent job={job} scope={scope} />}
           {view === "history" && job && <JobReviewHistory job={job} scope={scope} />}
         </div>
@@ -886,6 +902,48 @@ export function JobWorkspace({
           returnFocus={editTrigger.current}
         />
       )}
+      <AlertDialog
+        open={confirmUnanalyzed}
+        onOpenChange={(open) => {
+          if (!busy) setConfirmUnanalyzed(open);
+        }}
+      >
+        <AlertDialogContent
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            submitTrigger.current?.focus();
+          }}
+        >
+          <AlertDialogTitle>Gửi duyệt khi chưa có kết quả phân tích AI?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Phiên bản JD này chưa có kết quả phân tích AI hiện hành. Bạn có thể quay lại chỉnh sửa
+            và kiểm tra nội dung, hoặc gửi nguyên bản cho đội ngũ nền tảng xét duyệt.
+          </AlertDialogDescription>
+          {error && (
+            <p role="alert" className="text-sm text-red-700">
+              {error}
+            </p>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              disabled={busy}
+              onClick={() => {
+                if (guided) moveStep(1);
+                else changeView("edit");
+              }}
+            >
+              Quay lại chỉnh sửa
+            </AlertDialogCancel>
+            <button
+              className="jp-button jp-primary"
+              disabled={busy || !previewCurrent || !preview?.submissionEligible}
+              onClick={sendForReview}
+            >
+              {busy ? "Đang gửi duyệt…" : "Vẫn gửi duyệt"}
+            </button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog
         open={confirmation !== null}
         onOpenChange={(open) => {

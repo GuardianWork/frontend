@@ -1,6 +1,6 @@
 import { ValidationSummary } from "@/components/ui/validation-summary";
 import type { ScanFinding } from "@/services/jobScans";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { JobDescriptionEditor } from "./JobDescriptionEditor";
 import { CircleAlert } from "lucide-react";
 import type { JobContent } from "@/services/jobs";
@@ -31,9 +31,11 @@ export function JobContentEditor({
   invalidField,
   analysisFindings,
   analysisTargetRef,
+  analysisActions,
 }: {
   analysisFindings?: ScanFinding[];
   analysisTargetRef?: (node: HTMLDivElement | null) => void;
+  analysisActions?: ReactNode;
   content: JobContent;
   onChange: (content: JobContent) => void;
   disabled: boolean;
@@ -198,9 +200,12 @@ export function JobContentEditor({
       )}
       {(step === undefined || step === 1) && (
         <section className="jp-form-section" aria-labelledby="job-content-heading">
-          <h3 id="job-content-heading">
-            Mô tả công việc <RequiredMark />
-          </h3>
+          <div className="jp-description-heading-row">
+            <h3 id="job-content-heading">
+              Mô tả công việc <RequiredMark />
+            </h3>
+            {analysisActions}
+          </div>
           <JobDescriptionEditor
             findings={analysisFindings}
             analysisTargetRef={analysisTargetRef}
