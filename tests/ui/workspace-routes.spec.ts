@@ -3,7 +3,7 @@ import { test, expect, login } from "./fixtures";
 test("Candidate entry, search, profile and account stay under /can", async ({ page }) => {
   await login(page, "candidate_demo");
   await expect(page).toHaveURL(/\/can\/jobs$/);
-  await page.getByRole("textbox", { name: "Vị trí, kỹ năng hoặc công ty" }).fill("Kinh doanh");
+  await page.getByRole("textbox", { name: "Vị trí hoặc công ty" }).fill("Kinh doanh");
   await page.locator(".career-search").getByRole("button").click();
   await expect(page).toHaveURL(/\/can\/jobs\?/);
   await page.getByRole("link", { name: "Hồ sơ của tôi", exact: true }).click();

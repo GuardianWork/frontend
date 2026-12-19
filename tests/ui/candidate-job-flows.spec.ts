@@ -3,7 +3,7 @@ import { test, expect, login } from "./fixtures";
 test("candidate controls show a single focus ring", async ({ page }) => {
   await login(page, "candidate_demo");
   for (const [route, role, name] of [
-    ["/can/jobs", "textbox", "Vị trí, kỹ năng hoặc công ty"],
+    ["/can/jobs", "textbox", "Vị trí hoặc công ty"],
     ["/can/companies", "searchbox", "Tìm công ty"],
     ["/can/applied", "searchbox", "Tìm theo tên công việc hoặc công ty"],
     ["/can/profile", "textbox", "Kỹ năng chuyên môn"],

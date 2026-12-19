@@ -19,8 +19,7 @@ export const Route = createFileRoute("/jobs")({
       { title: "Tìm việc làm đa ngành — GuardianWork" },
       {
         name: "description",
-        content:
-          "Tìm việc làm theo vị trí, kỹ năng, ngành nghề, địa điểm và mức lương tại Việt Nam",
+        content: "Tìm việc làm theo vị trí, ngành nghề, địa điểm và mức lương tại Việt Nam",
       },
     ],
   }),

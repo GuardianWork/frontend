@@ -227,14 +227,11 @@ export function RecruiterJobsPage() {
                   Tải lại
                 </button>
               </div>
-              <p className="jp-list-note">
-                Tin chỉ công khai sau khi được duyệt. Bản sửa có trạng thái riêng.
-              </p>
               {!list.isError && list.data && (
                 <p className="jp-search-results" role="status">
                   {list.isFetching
                     ? "Đang cập nhật kết quả…"
-                    : `${list.data.totalElements.toLocaleString("vi-VN")} tin tuyển dụng${filtered ? " phù hợp" : ""}`}
+                    : `${list.data.totalElements.toLocaleString("vi-VN")} tin tuyển dụng`}
                   {keyword && <> cho “{keyword}”</>}
                 </p>
               )}

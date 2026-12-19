@@ -5,7 +5,7 @@ test("guests can search and read job listings without an account", async ({ page
   await page.getByRole("button", { name: "Chuyển sang tiếng Anh" }).click();
   await expect(page.getByRole("button", { name: "Switch to Vietnamese" })).toBeVisible();
   await page.getByRole("button", { name: "Switch to Vietnamese" }).click();
-  await page.getByRole("textbox", { name: "Vị trí, kỹ năng hoặc công ty" }).fill("Kế toán");
+  await page.getByRole("textbox", { name: "Vị trí hoặc công ty" }).fill("Kế toán");
   await page.getByRole("combobox", { name: "Địa điểm", exact: true }).selectOption("Hồ Chí Minh");
   await page.getByRole("button", { name: "Tìm việc ngay", exact: true }).click();
 

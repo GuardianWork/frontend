@@ -266,9 +266,7 @@ function Applications({
                 </div>
               ) : (
                 <>
-                  <p className="application-order">
-                    Mới nhất trước · {data.totalElements} đơn ứng tuyển
-                  </p>
+                  <p className="application-order">{data.totalElements} đơn ứng tuyển</p>
                   <div
                     className="application-table-scroll"
                     role="region"

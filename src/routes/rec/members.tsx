@@ -220,9 +220,6 @@ function CompanyMembersPage() {
             {sendingInvitation ? "Đang gửi…" : "Tạo lời mời"}
           </button>
         </div>
-        <p className="mt-3 text-sm text-charcoal-83">
-          Người nhận chỉ có quyền Nhà tuyển dụng sau khi chấp nhận lời mời qua email.
-        </p>
       </form>
       {invitationError && (
         <p

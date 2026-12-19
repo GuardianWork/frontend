@@ -58,8 +58,8 @@ test("landing and audience-specific auth preserve search, forms and responsive a
   await page.goto("/vn");
   await expect(page.getByRole("button", { name: "Tìm việc ngay", exact: true })).toBeEnabled();
   await capture(page, info, "landing");
-  await page.getByRole("textbox", { name: "Vị trí, kỹ năng hoặc công ty" }).focus();
-  await expect(page.getByRole("textbox", { name: "Vị trí, kỹ năng hoặc công ty" })).toBeFocused();
+  await page.getByRole("textbox", { name: "Vị trí hoặc công ty" }).focus();
+  await expect(page.getByRole("textbox", { name: "Vị trí hoặc công ty" })).toBeFocused();
   for (const purpose of ["candidate", "recruiter"]) {
     for (const mode of ["login", "register"]) {
       await page.goto(`/${mode}?role=${purpose}`);
