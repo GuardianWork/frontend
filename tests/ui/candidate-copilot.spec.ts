@@ -52,12 +52,13 @@ test("questions request real backend responses, show pending and attach only ret
   await expect(answer).toContainText(response.answer);
   await answer.locator("summary").click();
   await expect(answer).toContainText(response.citations[0].quote);
+  await expect(answer.getByRole("link", { name: /Xem văn bản gốc/ })).toHaveCount(0);
   const quoteWidth = await answer
     .locator("blockquote")
     .evaluate((element) => element.getBoundingClientRect().width);
   const answerWidth = await answer.evaluate((element) => element.getBoundingClientRect().width);
   expect(quoteWidth / answerWidth).toBeGreaterThan(0.8);
-  await expect(answer).toContainText("Cần xác minh hiệu lực điều khoản");
+  await expect(answer).toContainText("Chưa xác minh hiệu lực tại ngày tra cứu");
   expect(calls).toBe(1);
   await expect(page.getByText("Phản hồi mẫu", { exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
@@ -193,4 +194,108 @@ test("clipboard failure notice aligns with the composer and does not obscure con
   await expect(page.getByRole("button", { name: "Gửi câu hỏi" })).toBeInViewport();
   await page.getByRole("button", { name: "Cuộc trò chuyện mới", exact: true }).click();
   await expect(notice).toHaveCount(0);
+});
+
+test("Article 17 links only to the official document and leaves unsafe sources as text", async ({
+  page,
+}, info) => {
+  await open(page);
+  const sourceUrl = "https://vbpl.vn/van-ban/chi-tiet/139264";
+  const article = {
+    ...response.citations[0],
+    nodeId: "doc:139264:art:17",
+    label: "Điều 17",
+    quote: "Giữ bản chính giấy tờ tùy thân, văn bằng, chứng chỉ của người lao động.",
+    htmlId: "de39de50-315d-11f1-88bf-c3003d76fa60",
+    sourceUrl,
+  };
+  await page.route("**/api/candidates/me/legal-chat", (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          ...response,
+          answer: "Xem Điều 17 Bộ luật Lao động 2019.",
+          warnings: [],
+          citations: [
+            article,
+            ...[
+              null,
+              "javascript:alert(1)",
+              "https://vbpl.vn.example.com/van-ban/chi-tiet/139264",
+            ].map((sourceUrl) => ({ ...response.citations[0], sourceUrl, htmlId: null })),
+          ],
+        },
+      },
+    }),
+  );
+  const input = page.getByRole("textbox", { name: "Câu hỏi về hợp đồng hoặc thử việc" });
+  await input.fill(
+    "Theo Điều 17 Bộ luật Lao động 2019, người sử dụng lao động có được giữ bản chính giấy tờ tùy thân của người lao động không?",
+  );
+  await input.press("Enter");
+  const sources = page.locator(".legal-chat-citations");
+  await sources.locator("summary").press("Enter");
+  await expect(sources.locator("blockquote")).toHaveCount(4);
+  await expect(sources).toContainText("Điều 17 · Bộ luật Lao động 2019");
+  const link = sources.getByRole("link");
+  await expect(link).toHaveAttribute("href", sourceUrl);
+  await expect(link).toHaveAttribute("target", "_blank");
+  await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  await page.keyboard.press("Tab");
+  await expect(link).toBeFocused();
+  await page.screenshot({ path: info.outputPath("copilot-source.png") });
+});
+
+test("Article 154 historical evidence distinguishes reconstructed and missing text", async ({
+  page,
+}, info) => {
+  await open(page);
+  const citation = {
+    ...response.citations[0],
+    nodeId: "doc:139264:art:154",
+    label: "Điều 154 · Khoản 8a",
+    versionId: "doc:139264:art:154@2026-01-01",
+    versionValidFrom: "2026-01-01",
+    versionValidTo: null,
+    availability: "RECONSTRUCTED",
+    sourceUrl: "https://vbpl.vn/van-ban/chi-tiet/139264",
+  };
+  await page.route("**/api/candidates/me/legal-chat", (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          ...response,
+          asOfDate: "2026-01-01",
+          answer: "Cần đối chiếu nguồn của khoản 8a Điều 154.",
+          warnings: [],
+          citations: [
+            citation,
+            { ...citation, availability: "NEEDS_CONSOLIDATION" },
+            {
+              ...citation,
+              versionValidFrom: "2025-01-01",
+              versionValidTo: "2026-01-01",
+              availability: "AVAILABLE",
+            },
+          ],
+        },
+      },
+    }),
+  );
+  const input = page.getByRole("textbox", { name: "Câu hỏi về hợp đồng hoặc thử việc" });
+  await input.fill("Tra cứu khoản 8a Điều 154 ngày 01/01/2026");
+  await input.press("Enter");
+  const sources = page.locator(".legal-chat-citations");
+  await sources.locator("summary").press("Enter");
+  const first = sources.locator("li").first();
+  await expect(first).toContainText("Ngày tra cứu: 01/01/2026");
+  await expect(first).toContainText("Phiên bản từ 01/01/2026");
+  await expect(first).toContainText("Nội dung dựng lại từ văn bản sửa đổi");
+  await expect(first).toContainText("Chưa xác minh hiệu lực tại ngày tra cứu");
+  await expect(sources).toContainText("Chưa có nội dung hợp nhất");
+  await expect(sources.locator("li").last()).toContainText("Dữ liệu phiên bản không nhất quán");
+  await expect(sources.locator("li").last()).not.toContainText("Phiên bản từ");
+  await expect(sources.locator("blockquote")).toHaveCount(0);
+  await first.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath("historical-citation.png") });
 });

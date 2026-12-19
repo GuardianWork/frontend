@@ -306,16 +306,11 @@
 }
 .legal-chat-citations li {
   display: grid;
-  grid-template-columns: 70px minmax(0, 1fr);
-  column-gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   row-gap: 4px;
   padding: 12px 0;
   font-size: 13px;
-}
-.legal-chat-citations li span:last-child {
-  grid-column: 1 / -1;
-  color: var(--chat-muted);
-  font-size: 12px;
 }
 .legal-chat-citations blockquote {
   grid-column: 1 / -1;

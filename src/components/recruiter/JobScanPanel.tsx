@@ -1,3 +1,5 @@
+import { displayDay } from "@/services/citationTimeline";
+import { CitationTimeline, CitationTitle } from "@/components/LegalCitation";
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { FileSearch } from "lucide-react";
@@ -31,15 +33,9 @@ export function ScanFindingEvidence({
       {finding.citations.map((citation, index) => (
         <details className="jp-scan-citation" key={`${citation.nodeId}:${index}`}>
           <summary>
-            {citation.documentNumber} · {citation.label}
+            <CitationTitle citation={citation} />
           </summary>
-          {citation.applicability === "UNVERIFIED" && (
-            <p className="jp-scan-review">Cần xác minh hiệu lực điều khoản</p>
-          )}
-          {!citation.quoteGrounded && (
-            <p className="jp-scan-review">Trích dẫn cần được đối chiếu với văn bản gốc.</p>
-          )}
-          <blockquote>{citation.quote}</blockquote>
+          <CitationTimeline citation={citation} />
         </details>
       ))}
     </>
@@ -117,7 +113,7 @@ export function ScanResult({
       {report && (
         <>
           <p className="jp-scan-date">
-            Ngày phân tích: {scan.asOfDate.split("-").reverse().join("/")}
+            Ngày phân tích: {displayDay(scan.asOfDate) ?? "Chưa xác định"}
           </p>
           {report.findings.map((finding, index) => (
             <article className="jp-scan-finding" key={index}>

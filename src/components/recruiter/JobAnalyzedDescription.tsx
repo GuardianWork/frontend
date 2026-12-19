@@ -1,3 +1,4 @@
+import { CitationTimeline, CitationTitle } from "@/components/LegalCitation";
 import type { ReactNode } from "react";
 import Markdown from "react-markdown";
 import type { Element, ElementContent, Root, RootContent, Text } from "hast";
@@ -207,20 +208,12 @@ function Passage({
                       <details key={`${citation.nodeId}:${ci}`} className="jp-inline-citation" open>
                         <summary>
                           <span className="jp-inline-citation-ref">
-                            {citation.documentNumber} · {citation.label}
+                            <CitationTitle citation={citation} />
                           </span>
                           <ChevronDown size={16} className="jp-inline-chevron" aria-hidden="true" />
                         </summary>
                         <div className="jp-inline-citation-body">
-                          {citation.applicability === "UNVERIFIED" && (
-                            <p className="jp-scan-review">Cần xác minh hiệu lực điều khoản</p>
-                          )}
-                          {!citation.quoteGrounded && (
-                            <p className="jp-scan-review">
-                              Trích dẫn cần được đối chiếu với văn bản gốc.
-                            </p>
-                          )}
-                          <blockquote>{citation.quote}</blockquote>
+                          <CitationTimeline citation={citation} />
                         </div>
                       </details>
                     ))}

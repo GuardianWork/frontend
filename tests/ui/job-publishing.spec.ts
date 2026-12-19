@@ -835,8 +835,11 @@ const scanFixture = (status = "COMPLETED", revisionVersion = 3) => ({
               citations: [
                 {
                   nodeId: "8",
+                  versionValidFrom: "2026-01-01",
+                  availability: "AVAILABLE",
                   label: "Điều 8",
                   documentNumber: "45/2019/QH14",
+                  sourceUrl: "https://vbpl.vn/van-ban/chi-tiet/139264",
                   quote: "Phân biệt đối xử trong lao động.",
                   quoteGrounded: true,
                   effectiveStatus: "UNKNOWN",
@@ -914,6 +917,12 @@ test("current JD shows inline AI results without a right-side analysis panel", a
   await expect(page.locator(".jp-analysis-count")).toHaveText("1 phát hiện");
   await expect(page.locator(".jp-content-view mark")).toHaveText("Chỉ tuyển nam");
   const inline = page.locator(".jp-inline-finding");
+  await expect(inline.getByRole("link", { name: /Xem văn bản gốc/ })).toHaveAttribute(
+    "href",
+    "https://vbpl.vn/van-ban/chi-tiet/139264",
+  );
+  await expect(inline).toContainText("Ngày tra cứu: 12/11/2026");
+  await expect(inline).toContainText("Phiên bản từ 01/01/2026");
   const highlight = (await page.locator(".jp-content-view mark").boundingBox())!;
   const expand = (await inline.locator("summary").first().boundingBox())!;
   expect(expand.y).toBeGreaterThanOrEqual(highlight.y + highlight.height);
@@ -1101,6 +1110,12 @@ test("revision analysis polls with POST, displays warnings and safe Unicode snap
   await expect(page.locator(".jp-scan-full-report")).toBeVisible({ timeout: 10000 });
   await page.locator(".jp-scan-full-report > summary").press("Enter");
   await expect(page.locator(".jp-scan-warnings")).toContainText("Cần đối chiếu");
+  await page.locator(".jp-scan-citation > summary").press("Enter");
+  await expect(page.locator(".jp-scan-citation")).toContainText("Ngày tra cứu: 12/11/2026");
+  await expect(page.locator(".jp-scan-citation a")).toHaveAttribute(
+    "href",
+    "https://vbpl.vn/van-ban/chi-tiet/139264",
+  );
   await page.locator(".jp-scan-disclosure > summary").click();
   await expect(page.locator(".jp-scan-snapshot mark")).toHaveText("Chỉ tuyển nam");
   await page.screenshot({ path: info.outputPath("revision-post-report-desktop.png") });

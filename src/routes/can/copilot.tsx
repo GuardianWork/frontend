@@ -1,3 +1,4 @@
+import { CitationTimeline, CitationTitle } from "@/components/LegalCitation";
 import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { createFileRoute } from "@tanstack/react-router";
@@ -427,15 +428,10 @@ function CandidateCopilotPage() {
                                 <ul>
                                   {exchange.report.citations.map((citation, index) => (
                                     <li key={`${citation.nodeId}:${index}`}>
-                                      <strong>{citation.label}</strong>
-                                      <span>{citation.documentNumber}</span>
-                                      <blockquote>{citation.quote}</blockquote>
-                                      <span>
-                                        {citation.effectiveStatus || "Chưa rõ trạng thái văn bản"} ·{" "}
-                                        {citation.applicability === "UNVERIFIED"
-                                          ? "Cần xác minh hiệu lực điều khoản"
-                                          : "Đã đối chiếu phiên bản"}
-                                      </span>
+                                      <strong>
+                                        <CitationTitle citation={citation} />
+                                      </strong>
+                                      <CitationTimeline citation={citation} />
                                     </li>
                                   ))}
                                 </ul>

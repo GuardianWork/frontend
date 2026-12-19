@@ -1,3 +1,4 @@
+import { displayDay } from "@/services/citationTimeline";
 import type { PublicJobAnalysis } from "@/services/publicJobs";
 import { JobDescription } from "@/components/recruiter/JobDescription";
 import { JobAnalyzedDescription } from "@/components/recruiter/JobAnalyzedDescription";
@@ -39,7 +40,7 @@ export function PublicJobDescription({
         )}
         {report && (
           <>
-            <p>Ngày phân tích: {analysis!.asOfDate.split("-").reverse().join("/")}</p>
+            <p>Ngày phân tích: {displayDay(analysis!.asOfDate) ?? "Chưa xác định"}</p>
             <p>Kết quả AI chỉ mang tính tham khảo, không xác nhận tuân thủ pháp luật.</p>
             {report.warnings.length > 0 && (
               <ul>

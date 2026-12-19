@@ -1,3 +1,5 @@
+import { datedCitation } from "./citationTimeline.ts";
+import type { LegalChatCitation } from "./legalChat.ts";
 import { authenticatedRequest } from "./auth.ts";
 import { ApiError } from "./api.ts";
 
@@ -9,15 +11,7 @@ export interface ScanFinding {
   severity: "low" | "medium" | "high";
   verdict: "RISK" | "NEEDS_REVIEW";
   explanation: string;
-  citations: {
-    nodeId: string;
-    label: string;
-    documentNumber: string;
-    quote: string;
-    quoteGrounded: boolean;
-    effectiveStatus: string;
-    applicability: "VERIFIED" | "UNVERIFIED";
-  }[];
+  citations: LegalChatCitation[];
 }
 export interface ScanReport {
   schemaVersion: "1";
@@ -90,6 +84,16 @@ export function isScanReport(value: unknown): value is ScanReport {
     ),
   );
 }
+export function datedScanReport(report: ScanReport, day: string): ScanReport {
+  return {
+    ...report,
+    findings: report.findings.map((finding) => ({
+      ...finding,
+      citations: finding.citations.map((c) => datedCitation(c, day)),
+    })),
+  };
+}
+
 export async function requestSharedJobScan(
   jobId: number,
   revisionId: number,
@@ -143,7 +147,10 @@ function parseScan(value: unknown, revisionId: number): ScanView {
     mode: scan.mode,
     outdated: scan.outdated,
     analysisText: scan.analysisText ?? "",
-    report: scan.status === "COMPLETED" ? scan.report : null,
+    report:
+      scan.status === "COMPLETED" && scan.report
+        ? datedScanReport(scan.report, scan.asOfDate)
+        : null,
     asOfDate: typeof scan.asOfDate === "string" ? scan.asOfDate : "",
   };
 }

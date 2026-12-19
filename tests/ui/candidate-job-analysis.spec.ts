@@ -13,6 +13,7 @@ const finding = {
       nodeId: "test:article:17",
       label: "Điều 17",
       documentNumber: "45/2019/QH14",
+      sourceUrl: "https://vbpl.vn/van-ban/chi-tiet/139264",
       quote: "Giữ bản chính giấy tờ tùy thân, văn bằng, chứng chỉ của người lao động.",
       quoteGrounded: true,
       effectiveStatus: "UNVERIFIED",
@@ -68,9 +69,13 @@ test("candidate reads published AI findings and citations beside the JD", async 
   ).toBeVisible();
   await expect(page.locator(".jp-inline-mark")).toHaveText(finding.spanText);
   const result = page.locator(".jp-inline-finding");
+  await expect(result.getByRole("link", { name: /Xem văn bản gốc/ })).toHaveAttribute(
+    "href",
+    finding.citations[0].sourceUrl,
+  );
   await expect(result).toContainText(finding.explanation);
   await expect(result).toContainText(finding.citations[0].quote);
-  await expect(result).toContainText("Cần xác minh hiệu lực điều khoản");
+  await expect(result).toContainText("Chưa xác minh hiệu lực tại ngày tra cứu");
   await expect(page.getByText(analysis.report.warnings[0], { exact: true })).toBeVisible();
   await result.locator(":scope > summary").click();
   await expect(result.locator(".jp-inline-finding-body")).toBeHidden();
