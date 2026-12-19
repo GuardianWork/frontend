@@ -1,4 +1,4 @@
-import { datedCitation } from "./citationTimeline.ts";
+import { datedCitation, isVersionReference } from "./citationTimeline.ts";
 import type { LegalChatCitation } from "./legalChat.ts";
 import { authenticatedRequest } from "./auth.ts";
 import { ApiError } from "./api.ts";
@@ -64,9 +64,10 @@ function validFinding(f: ScanFinding) {
     f.citations.every(
       (c) =>
         c &&
-        [c.nodeId, c.label, c.documentNumber, c.quote].every((v) => typeof v === "string") &&
+        [c.nodeId, c.label, c.documentNumber].every((v) => typeof v === "string") &&
         ["VERIFIED", "UNVERIFIED"].includes(c.applicability) &&
-        typeof c.quoteGrounded === "boolean",
+        (isVersionReference(c) ||
+          (typeof c.quote === "string" && typeof c.quoteGrounded === "boolean")),
     )
   );
 }

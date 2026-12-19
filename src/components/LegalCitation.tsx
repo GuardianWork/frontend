@@ -56,6 +56,7 @@ function availabilityNote(status: LegalChatCitation["availability"]) {
 }
 
 export function CitationTimeline({ citation }: CitationProps) {
+  const hasQuote = !!citation.quote?.trim();
   const day = displayDay(citation.lookupDate);
   const start = displayDay(citation.versionValidFrom);
   const end = displayDay(citation.versionValidTo);
@@ -81,7 +82,7 @@ export function CitationTimeline({ citation }: CitationProps) {
           </span>
         )}
       </div>
-      {!note && citation.quote.trim() && <blockquote>{citation.quote}</blockquote>}
+      {!note && hasQuote && <blockquote>{citation.quote}</blockquote>}
       <div className="citation-validity">
         {note && (
           <strong>
@@ -89,12 +90,12 @@ export function CitationTimeline({ citation }: CitationProps) {
             {note}
           </strong>
         )}
-        {!note && !citation.quoteGrounded && (
+        {!note && hasQuote && !citation.quoteGrounded && (
           <span>Trích dẫn cần được đối chiếu với văn bản gốc.</span>
         )}
-        {!note && !citation.quote.trim() && <span>Chưa có nội dung trích dẫn.</span>}
+        {!note && !hasQuote && <span>Chưa có nội dung trích dẫn.</span>}
         {documentStatus && <span>Văn bản: {documentStatus}</span>}
-        <span>
+        <span className={unverified ? "citation-unverified" : undefined}>
           {unverified
             ? "Chưa xác minh hiệu lực tại ngày tra cứu"
             : "Đã xác minh hiệu lực tại ngày tra cứu"}

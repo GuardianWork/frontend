@@ -218,6 +218,16 @@ test("Article 17 links only to the official document and leaves unsafe sources a
           warnings: [],
           citations: [
             article,
+            {
+              ...article,
+              versionId: article.nodeId,
+              availability: "AVAILABLE",
+              versionValidFrom: "2026-01-01",
+              quote: undefined,
+              quoteGrounded: undefined,
+              effectiveStatus: undefined,
+              sourceUrl: undefined,
+            },
             ...[
               null,
               "javascript:alert(1)",
@@ -237,6 +247,10 @@ test("Article 17 links only to the official document and leaves unsafe sources a
   await sources.locator("summary").press("Enter");
   await expect(sources.locator("blockquote")).toHaveCount(4);
   await expect(sources).toContainText("Điều 17 · Bộ luật Lao động 2019");
+  const reference = sources.locator("li").nth(1);
+  await expect(reference).toContainText("Chưa có nội dung trích dẫn.");
+  await expect(reference).toContainText("Phiên bản từ 01/01/2026");
+  await expect(sources.locator(".citation-unverified")).toHaveCount(5);
   const link = sources.getByRole("link");
   await expect(link).toHaveAttribute("href", sourceUrl);
   await expect(link).toHaveAttribute("target", "_blank");
@@ -244,6 +258,11 @@ test("Article 17 links only to the official document and leaves unsafe sources a
   await page.keyboard.press("Tab");
   await expect(link).toBeFocused();
   await page.screenshot({ path: info.outputPath("copilot-source.png") });
+  await page.context().route(sourceUrl, (route) => route.fulfill({ body: "VBPL" }));
+  const [tab] = await Promise.all([page.waitForEvent("popup"), link.press("Enter")]);
+  await tab.waitForURL(sourceUrl);
+  expect(await tab.evaluate(() => window.opener === null)).toBe(true);
+  await tab.close();
 });
 
 test("Article 154 historical evidence distinguishes reconstructed and missing text", async ({

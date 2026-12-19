@@ -7,6 +7,7 @@ import {
   requestSharedJobScan,
   scanReadError,
 } from "./jobScans.ts";
+import { getPublicJobDetail } from "./publicJobs.ts";
 import { ApiError } from "./api.ts";
 const originalFetch = globalThis.fetch;
 const scan = {
@@ -144,9 +145,13 @@ test("stored reports preserve the original day and version metadata for each cit
     versionValidFrom: "2021-01-01",
     versionValidTo: "2026-01-01",
     availability: "AVAILABLE",
-    htmlId: null,
+    htmlId: "de39de50-315d-11f1-88bf-c3003d76fa60",
     sourceUrl: "https://vbpl.vn/van-ban/chi-tiet/139264",
   };
+  const reference = { ...citation };
+  delete reference.quote;
+  delete reference.quoteGrounded;
+  delete reference.effectiveStatus;
   const finding = {
     spanText: "Example",
     start: 0,
@@ -155,7 +160,7 @@ test("stored reports preserve the original day and version metadata for each cit
     verdict: "NEEDS_REVIEW",
     riskType: "TEST",
     explanation: "Review",
-    citations: [citation, { ...citation, versionValidTo: "bad date" }],
+    citations: [citation, { ...citation, versionValidTo: "bad date" }, reference],
   };
   const data = {
     ...scan,
@@ -170,4 +175,19 @@ test("stored reports preserve the original day and version metadata for each cit
   assert.deepEqual(valid, { ...citation, lookupDate: data.asOfDate });
   assert.equal(invalid.availability, "INCONSISTENT_VERSION");
   assert.equal(invalid.versionValidTo, null);
+  const requested = await requestSharedJobScan(83, 91, 3);
+  globalThis.fetch = async () =>
+    Response.json({
+      data: {
+        content: { description: "Example" },
+        aiAnalysis: { ...data, completedAt: "2025-12-31T10:00:00Z" },
+      },
+    });
+  const published = (await getPublicJobDetail(83)).aiAnalysis;
+  for (const result of [stored, requested, published]) {
+    assert.deepEqual(result.report.findings[0].citations[2], {
+      ...reference,
+      lookupDate: data.asOfDate,
+    });
+  }
 });

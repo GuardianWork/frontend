@@ -27,6 +27,7 @@
   border-color: var(--color-accent);
 }
 .jp-scan-hint,
+.jp-scan-note,
 .jp-scan-date {
   margin-top: 12px;
   font-size: 13px;
@@ -143,4 +144,29 @@
 }
 .staff-known-scan {
   margin-bottom: 24px;
+}
+
+.jp-scan-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+}
+.jp-page .jp-scan-actions .jp-button {
+  white-space: nowrap;
+  text-decoration: none;
+}
+.jp-page .jp-scan-actions .jp-button.jp-scan-toggle {
+  background: var(--jp-paper);
+  color: var(--jp-ink);
+  border-color: var(--jp-rule);
+}
+.jp-page .jp-scan-actions .jp-button.jp-scan-toggle:hover {
+  background: var(--jp-ground);
+}
+.jp-page .jp-scan-note {
+  margin: 8px 0;
+  color: var(--color-ink-2);
+}
+.jp-editor-analysis-slot .jp-scan-note {
+  margin: 0 16px 12px;
 }

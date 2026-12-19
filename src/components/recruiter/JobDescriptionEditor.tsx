@@ -100,7 +100,12 @@ export function JobDescriptionEditor({
   onBlur?: () => void;
   errorId?: string;
 }) {
-  const [popup, setPopup] = useState<{ index: number; x: number; y: number } | null>(null);
+  const [popup, setPopup] = useState<{
+    index: number;
+    x: number;
+    bottom?: number;
+    top?: number;
+  } | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const keepPopup = () => {
     if (closeTimer.current) clearTimeout(closeTimer.current);
@@ -118,7 +123,9 @@ export function JobDescriptionEditor({
     setPopup({
       index: Number(mark.dataset.analysisFinding),
       x: Math.max(16, Math.min(rect.left, window.innerWidth - 376)),
-      y: rect.bottom + 328 < window.innerHeight ? rect.bottom + 8 : Math.max(12, rect.top - 328),
+      ...(rect.top >= 180
+        ? { bottom: window.innerHeight - rect.top + 8 }
+        : { top: rect.bottom + 8 }),
     });
   };
   useEffect(() => {
@@ -334,7 +341,14 @@ export function JobDescriptionEditor({
             className="jp-editor-analysis-popup"
             role="region"
             aria-label="Kết quả phân tích AI"
-            style={{ left: popup.x, top: popup.y }}
+            style={{
+              left: popup.x,
+              bottom: popup.bottom,
+              top: popup.top,
+              maxHeight: popup.bottom
+                ? `min(320px, calc(100vh - ${popup.bottom + 12}px))`
+                : undefined,
+            }}
             onMouseEnter={keepPopup}
             onMouseLeave={closePopup}
             onFocus={keepPopup}

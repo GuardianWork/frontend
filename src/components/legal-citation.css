@@ -61,3 +61,19 @@ a.citation-source:focus-visible {
 .citation-validity svg {
   flex-shrink: 0;
 }
+
+.citation-unverified {
+  display: flex;
+  gap: 8px;
+  color: var(--status-warning-ink);
+}
+.citation-unverified::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: calc(0.75em - 4px);
+  border-radius: 50%;
+  background: var(--status-warning-ground);
+  border: 1px solid currentColor;
+}

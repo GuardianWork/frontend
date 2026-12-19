@@ -23,6 +23,19 @@ export function displayDay(value: unknown) {
   return calendarDay(value) ? value.split("-").reverse().join("/") : null;
 }
 
+// GW-152 can return a version reference without an excerpt. Never treat an
+// explicitly ungrounded quote as a reference-only response.
+export function isVersionReference(c: LegalChatCitation) {
+  return (
+    c.quote == null &&
+    c.quoteGrounded == null &&
+    typeof c.versionId === "string" &&
+    !!c.versionId.trim() &&
+    c.availability !== undefined &&
+    availability.includes(c.availability)
+  );
+}
+
 // The report owns the lookup day. Saved scans must never use today's date.
 export function datedCitation(c: LegalChatCitation, day: string): LegalChatCitation {
   const { versionValidFrom: start, versionValidTo: end } = c;
