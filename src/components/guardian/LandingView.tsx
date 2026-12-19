@@ -120,11 +120,6 @@ export function LandingView() {
             <div className="career-hero__intro">
               <div className="career-hero__copy">
                 <h1>{en ? "Find your next job" : "Tìm việc trên toàn quốc"}</h1>
-                <p className="career-hero__description">
-                  {en
-                    ? "Compare salaries and job requirements before you apply."
-                    : "So sánh mức lương và yêu cầu trước khi ứng tuyển."}
-                </p>
               </div>
               <GuardianIllustration name="careers" className="guardian-art--landing" />
             </div>
@@ -132,13 +127,13 @@ export function LandingView() {
               <label className="career-search__keyword">
                 <SearchIcon size={23} aria-hidden="true" />
                 <span className="sr-only">
-                  {en ? "Job title, skill or company" : "Vị trí, kỹ năng hoặc công ty"}
+                  {en ? "Job title or company" : "Vị trí hoặc công ty"}
                 </span>
                 <input
                   disabled={!hydrated}
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder={en ? "Job title, skill or company" : "Vị trí, kỹ năng hoặc công ty"}
+                  placeholder={en ? "Job title or company" : "Vị trí hoặc công ty"}
                 />
               </label>
               <label className="career-search__location">

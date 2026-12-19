@@ -690,7 +690,7 @@ test("job title search submits with filters and survives reload and job navigati
   const params = new URL((await request).url()).searchParams;
   expect(params.get("page")).toBe("0");
   expect(params.get("status")).toBe("DRAFT");
-  await expect(page.locator(".jp-search-results")).toContainText("1 tin tuyển dụng phù hợp");
+  await expect(page.locator(".jp-search-results")).toHaveText("1 tin tuyển dụng cho “kinh doanh”");
   await page.reload();
   await expect(input).toHaveValue("kinh doanh");
   await page.screenshot({ path: "/tmp/recruiter-job-search.png", fullPage: true });

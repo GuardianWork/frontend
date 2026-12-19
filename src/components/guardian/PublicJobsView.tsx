@@ -340,11 +340,11 @@ export function PublicJobsView({
                 <form className="career-search" role="search" onSubmit={submitSearch}>
                   <label className="career-search__keyword">
                     <Search size={23} aria-hidden="true" />
-                    <span className="sr-only">Vị trí, kỹ năng hoặc công ty</span>
+                    <span className="sr-only">Vị trí hoặc công ty</span>
                     <input
                       value={draftQuery}
                       onChange={(event) => setDraftQuery(event.target.value)}
-                      placeholder="Vị trí, kỹ năng hoặc công ty"
+                      placeholder="Vị trí hoặc công ty"
                     />
                   </label>
                   <label className="career-search__location">
@@ -583,9 +583,7 @@ function Results({
       <div className="career-results-head">
         <h2 id="results-title">Danh sách việc làm</h2>
         <p className="career-results-count" aria-live="polite">
-          {loading
-            ? "Đang tải tin tuyển dụng…"
-            : `${pagination.totalItems} tin tuyển dụng${filtersActive ? " phù hợp" : ""}`}
+          {loading ? "Đang tải tin tuyển dụng…" : `${pagination.totalItems} tin tuyển dụng`}
         </p>
       </div>
 
