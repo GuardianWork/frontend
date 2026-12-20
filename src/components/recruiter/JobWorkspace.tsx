@@ -397,6 +397,15 @@ export function JobWorkspace({
       actionTarget={analysisActionTarget}
       editorTarget={editorAnalysisTarget}
       autoReady={Boolean(content.description?.trim())}
+      saveForScan={
+        guided && step === 1 && job && dirty
+          ? (onSaved) =>
+              run(async () => {
+                const updated = await persist();
+                if (updated.workingRevision) onSaved(updated.workingRevision);
+              })
+          : undefined
+      }
       compact={!guided && view === "latest"}
       recover={async (id, signal) => {
         const fresh = await getJob(id);
