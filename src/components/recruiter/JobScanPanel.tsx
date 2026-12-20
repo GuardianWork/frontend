@@ -166,6 +166,7 @@ export function JobScanPanel({
   editorTarget,
   actionTarget,
   autoReady = false,
+  saveForScan,
 }: {
   job: Job | null;
   revision?: JobRevision | null;
@@ -180,6 +181,7 @@ export function JobScanPanel({
   actionTarget?: HTMLElement | null;
   editorTarget?: HTMLElement | null;
   autoReady?: boolean;
+  saveForScan?: (onSaved: (revision: JobRevision) => void) => Promise<void>;
 }) {
   const viewedRevision = revision ?? job?.workingRevision;
   const revisionId = viewedRevision?.id;
@@ -191,6 +193,12 @@ export function JobScanPanel({
     recover,
     editSequence,
   );
+  const [pendingScan, setPendingScan] = useState<JobRevision | null>(null);
+  useEffect(() => {
+    if (!pendingScan) return;
+    setPendingScan(null);
+    if (pendingScan.id === revisionId && pendingScan.version === revisionVersion) rerun();
+  }, [pendingScan, revisionId, revisionVersion, rerun]);
   const resultRevisionVersion = scan ? revisionVersion : undefined;
   const processing = scanProcessing(scan);
   const outdated =
@@ -225,19 +233,16 @@ export function JobScanPanel({
           className="jp-button"
           disabled={
             busy ||
-            requesting ||
-            processing ||
-            localEdits ||
-            !revisionId ||
+            (!saveForScan && (requesting || processing || localEdits || !revisionId)) ||
             (editorMode && !autoReady)
           }
-          onClick={completed ? rerun : start}
+          onClick={saveForScan ? () => void saveForScan(setPendingScan) : completed ? rerun : start}
         >
-          {requesting || processing
+          {!saveForScan && (requesting || processing)
             ? "Đang phân tích…"
             : completed
               ? "Phân tích lại"
-              : error || (scan && !localEdits)
+              : !saveForScan && (error || (scan && !localEdits))
                 ? editorMode
                   ? "Kiểm tra trạng thái"
                   : "Kiểm tra trạng thái phân tích"
@@ -256,6 +261,8 @@ export function JobScanPanel({
     const showReport = completed && !localEdits && autoReady;
     function editorMessage() {
       if (!autoReady) return "Nhập mô tả công việc để AI kiểm tra.";
+      if (saveForScan)
+        return "Khi kiểm tra, hệ thống sẽ tự lưu bản nháp và phân tích nội dung mới nhất.";
       if (localEdits) return "Lưu thay đổi trước khi phân tích phiên bản này.";
       if (!revisionId) return "Lưu bản nháp trước khi phân tích.";
       if (error) return error;

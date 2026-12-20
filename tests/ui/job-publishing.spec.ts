@@ -1296,7 +1296,10 @@ test("guided description keeps analysis beside the title and feedback inside the
     route.fulfill({ json: { data: null } }),
   );
   await page.route("**/api/jobs/83/revisions/91/scans", (route) => {
-    const version = mock.getJobs()[0].workingRevision!.version;
+    const revision = mock.getJobs()[0].workingRevision!;
+    const version = revision.version;
+    expect(route.request().postDataJSON().expectedRevisionVersion).toBe(version);
+    expect(revision.content.description).toContain("Chỉ tuyển nam");
     return route.fulfill({
       json: { data: scanFixture(++requests === 1 ? "FAILED" : "COMPLETED", version) },
     });
@@ -1308,11 +1311,18 @@ test("guided description keeps analysis beside the title and feedback inside the
   const field = page.locator(".job-description-field");
   await expect(action).toBeDisabled();
   await field.getByRole("textbox").fill("Chỉ tuyển nam dưới 30 tuổi.");
-  await page.getByRole("button", { name: "Lưu bản nháp", exact: true }).click();
   await expect(action).toBeEnabled();
+  expect(mock.writes).toHaveLength(1);
   expect(requests).toBe(0);
+  mock.setConflict();
+  await action.click();
+  await expect(page.getByRole("alert")).toContainText("đã được người khác cập nhật");
+  await expect(field.getByRole("textbox")).toContainText("Chỉ tuyển nam dưới 30 tuổi.");
+  expect(requests).toBe(0);
+  mock.clearConflict();
   await action.press("Enter");
   await expect(field.getByRole("status")).toContainText("Không thể hoàn tất phân tích");
+  expect(mock.writes).toHaveLength(3);
   await expect(page.getByText(/Không thể hoàn tất phân tích/)).toHaveCount(1);
   await expect(page.locator(".jp-scan")).toHaveCount(0);
   const title = (await row.locator("h3").boundingBox())!;
