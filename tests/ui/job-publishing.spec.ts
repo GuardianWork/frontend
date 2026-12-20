@@ -1431,3 +1431,25 @@ for (const analyzed of [false, true]) {
     expect(mock.writes.filter((w) => w.path.endsWith("/submit"))).toHaveLength(1);
   });
 }
+
+test("published analysis stays separate from the recruiter's newer draft", async ({ page }) => {
+  const job = makeJob({ ...completeContent, description: "Chỉ tuyển nam dưới 30 tuổi." });
+  job.status = "PUBLISHED";
+  job.publishedRevisionId = 91;
+  job.workingRevision!.state = "APPROVED";
+  const mock = await mockJobs(page, [job]);
+  mock.getJobs()[0].workingRevision = { ...makeJob().workingRevision!, id: 92, revisionNumber: 2 };
+  await page.route("**/api/companies/me/jobs/83/revisions?*", (route) =>
+    route.fulfill({ json: { data: paged(mock.histories.get(83)!) } }),
+  );
+  await page.route("**/api/jobs/83/revisions/91/scans/latest?*", (route) =>
+    route.fulfill({ json: { data: scanFixture() } }),
+  );
+  await login(page, "owner_demo", true);
+  await page.goto("/rec/jobs?jobId=83");
+  await expect(page.locator(".jp-content-view")).toContainText(completeContent.description!);
+  await page.getByRole("button", { name: "Bản đã duyệt", exact: true }).click();
+  await expect(page.locator(".jp-content-view mark")).toHaveText("Chỉ tuyển nam");
+  await page.getByRole("button", { name: "Xem kết quả" }).click();
+  await expect(page.locator(".jp-scan-warnings")).toContainText("Cần đối chiếu");
+});
