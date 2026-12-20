@@ -2,7 +2,6 @@ import { getPublicJobDetail } from "@/services/publicJobs";
 import { ReportJobDialog } from "@/components/candidate/ReportJobDialog";
 import { JobDescription } from "@/components/recruiter/JobDescription";
 import { PublicJobDescription } from "./PublicJobDescription";
-import type { PublicJobAnalysis } from "@/services/publicJobs";
 import { CompanyDetailLink } from "./CompanyLinks";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -313,8 +312,7 @@ export function PublicJobsView({
               viewer={user}
               applied={appliedFor(backendJobItem.id)}
               jobs={jobs}
-              analysis={backendDetail.data?.aiAnalysis}
-              analysisUnavailable={backendDetail.data?.analysisUnavailable}
+              detail={backendDetail.data}
             />
           ) : (
             <MissingJob search={search} jobs={jobs} />
@@ -853,8 +851,7 @@ function JobDetail({
   applied,
   jobs,
   embedded = false,
-  analysis,
-  analysisUnavailable,
+  detail,
 }: {
   job: JobItem;
   search: JobSearchParams;
@@ -862,8 +859,7 @@ function JobDetail({
   applied: boolean;
   jobs: JobItem[];
   embedded?: boolean;
-  analysis?: PublicJobAnalysis | null;
-  analysisUnavailable?: boolean;
+  detail?: Awaited<ReturnType<typeof getPublicJobDetail>>;
 }) {
   const navigate = useNavigate();
   const jobsPath = useJobsPath();
@@ -976,8 +972,12 @@ function JobDetail({
               ) : (
                 <PublicJobDescription
                   value={job.description}
-                  analysis={analysis}
-                  unavailable={analysisUnavailable}
+                  analysis={detail?.aiAnalysis}
+                  unavailable={detail?.analysisUnavailable}
+                  jobId={signedIn ? detail?.id : undefined}
+                  revisionId={detail?.revisionId}
+                  revisionVersion={detail?.revisionVersion}
+                  onConflict={() => client.invalidateQueries({ queryKey: ["public-job", job.id] })}
                 />
               )}
             </section>

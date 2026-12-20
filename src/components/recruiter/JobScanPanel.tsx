@@ -174,7 +174,7 @@ export function JobScanPanel({
   editable: boolean;
   localEdits: boolean;
   editSequence: number;
-  recover: (jobId: number, signal: AbortSignal) => Promise<Job>;
+  recover: (jobId: number, signal: AbortSignal) => Promise<unknown>;
   onResult?: (scan: ScanView | null, outdated: boolean, viewedVersion?: number) => void;
   compact?: boolean;
   editorMode?: boolean;

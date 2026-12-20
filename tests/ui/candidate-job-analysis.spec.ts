@@ -200,3 +200,53 @@ test("a malformed optional report keeps job content and applying available", asy
   await expect(page.getByRole("link", { name: "Ứng tuyển ngay", exact: true })).toBeVisible();
   await expect(page.locator(".jp-inline-mark, .jp-inline-finding")).toHaveCount(0);
 });
+
+test("candidate requests analysis for the published version and sees the shared result", async ({
+  page,
+}) => {
+  await login(page, "candidate_demo");
+  await page.goto("/can/jobs?job=9001");
+  const request = page.waitForRequest(
+    (req) => req.method() === "POST" && req.url().endsWith("/jobs/9001/revisions/19001/scans"),
+  );
+  await page.getByRole("button", { name: "Phân tích JD", exact: true }).click();
+  expect((await request).postDataJSON()).toEqual({ expectedRevisionVersion: 1 });
+  const result = page.locator(".public-job-analysis__summary");
+  await expect(result).toContainText("Dữ liệu minh họa");
+  await page.reload();
+  await expect(result).toContainText("Dữ liệu minh họa");
+});
+
+test("candidate follows another role's analysis without starting a scan", async ({ page }) => {
+  await login(page, "candidate_demo");
+  const revision = { revisionId: 91, revisionVersion: 0 };
+  await page.route("**/api/jobs/42", (route) =>
+    route.fulfill({ json: { data: { ...detail, ...revision, aiAnalysis: null } } }),
+  );
+  let reads = 0;
+  let posts = 0;
+  await page.route("**/api/jobs/42/revisions/91/scans", (route) => {
+    posts++;
+    return route.abort();
+  });
+  await page.route("**/api/jobs/42/revisions/91/scans/latest?*", (route) => {
+    expect(new URL(route.request().url()).searchParams.get("expectedRevisionVersion")).toBe("0");
+    reads++;
+    const data =
+      reads === 1
+        ? null
+        : {
+            ...analysis,
+            ...revision,
+            status: reads === 2 ? "RUNNING" : "COMPLETED",
+          };
+    return route.fulfill({ json: { data } });
+  });
+  await page.goto("/can/jobs?job=42");
+  await expect(page.getByRole("button", { name: "Phân tích JD", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Đang phân tích…" })).toBeDisabled({
+    timeout: 15000,
+  });
+  await expect(page.locator(".jp-inline-mark")).toHaveText(finding.spanText);
+  expect(posts).toBe(0);
+});

@@ -555,9 +555,9 @@ export function JobWorkspace({
           </nav>
           <div
             className="jp-detail-scan-slot"
-            hidden={guided || view === "edit" || view === "published" || view === "history"}
+            hidden={guided || view === "edit" || view === "history"}
           >
-            {scanPanel}
+            {view !== "published" && scanPanel}
           </div>
           {view === "latest" && job && (
             <div className="jp-preview">
@@ -757,7 +757,9 @@ export function JobWorkspace({
               </div>
             </div>
           )}
-          {view === "published" && job && <PublishedContent job={job} scope={scope} />}
+          {view === "published" && job && (
+            <PublishedContent key={job.publishedRevisionId} job={job} scope={scope} />
+          )}
           {view === "history" && job && <JobReviewHistory job={job} scope={scope} />}
         </div>
         <aside
@@ -1043,6 +1045,7 @@ export function JobWorkspace({
   );
 }
 function PublishedContent({ job, scope }: { job: Job; scope: string }) {
+  const [scan, setScan] = useState<ScanView | null>(null);
   const published = useQuery({
     queryKey: ["job-published", scope, job.id, job.publishedRevisionId],
     queryFn: () => findPublished(job),
@@ -1075,7 +1078,30 @@ function PublishedContent({ job, scope }: { job: Job; scope: string }) {
           </button>
         </div>
       ) : (
-        <JobContentView content={published.data.content} />
+        <>
+          <JobScanPanel
+            compact
+            job={job}
+            revision={published.data}
+            busy={published.isFetching}
+            editable={false}
+            localEdits={false}
+            editSequence={0}
+            recover={() => published.refetch()}
+            onResult={setScan}
+          />
+          <JobContentView
+            content={published.data.content}
+            findings={
+              scan?.revisionId === published.data.id &&
+              scan.revisionVersion === published.data.version &&
+              scan.mode === "crawler" &&
+              !scan.outdated
+                ? scan.report?.findings
+                : undefined
+            }
+          />
+        </>
       )}
     </div>
   );

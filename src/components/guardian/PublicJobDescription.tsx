@@ -1,3 +1,5 @@
+import { useJobScan } from "@/hooks/useJobScan";
+import { scanProcessing } from "@/services/jobScans";
 import { displayDay } from "@/services/citationTimeline";
 import type { PublicJobAnalysis } from "@/services/publicJobs";
 import { JobDescription } from "@/components/recruiter/JobDescription";
@@ -9,29 +11,64 @@ import "./public-job-analysis.css";
 
 export function PublicJobDescription({
   value,
-  analysis,
+  analysis: published,
+  jobId,
+  revisionId,
+  revisionVersion,
+  onConflict,
   unavailable = false,
 }: {
   value: string;
+  jobId?: number;
+  revisionId?: number;
+  revisionVersion?: number;
+  onConflict: () => Promise<void>;
   analysis?: PublicJobAnalysis | null;
   unavailable?: boolean;
 }) {
+  const { scan, requesting, error, rerun } = useJobScan(
+    jobId,
+    revisionId,
+    revisionVersion,
+    onConflict,
+  );
+  const canAnalyze = jobId && revisionId && revisionVersion !== undefined;
+  const processing = scanProcessing(scan);
+  const analysis = scan?.status === "COMPLETED" ? scan : published;
   const report = analysis?.mode === "crawler" ? analysis.report : null;
-  const message = unavailable
-    ? "Chưa thể tải kết quả phân tích AI. Bạn vẫn có thể đọc tin và ứng tuyển."
-    : !analysis
-      ? "Chưa có kết quả phân tích AI cho nội dung đang công bố."
-      : analysis.mode === "stub"
-        ? "Chế độ thử nghiệm — chưa thực hiện phân tích AI."
-        : report
-          ? `${scanOutcomeLabels[report.outcome]} · ${report.findings.length} phát hiện`
-          : "Chưa có kết quả phân tích AI cho nội dung đang công bố.";
+  const message =
+    unavailable && !analysis
+      ? "Chưa thể tải kết quả phân tích AI. Bạn vẫn có thể đọc tin và ứng tuyển."
+      : !analysis
+        ? "Chưa có kết quả phân tích AI cho nội dung đang công bố."
+        : analysis.mode === "stub"
+          ? "Chế độ thử nghiệm — chưa thực hiện phân tích AI."
+          : report
+            ? `${scanOutcomeLabels[report.outcome]} · ${report.findings.length} phát hiện`
+            : "Chưa có kết quả phân tích AI cho nội dung đang công bố.";
 
   return (
     <div className="public-job-analysis">
       <section className="public-job-analysis__summary" aria-label="Phân tích JD bằng AI">
-        <h3>Phân tích JD bằng AI</h3>
-        <p role={unavailable ? "alert" : "status"}>{message}</p>
+        <div className="public-job-analysis__heading">
+          <h3>Phân tích JD bằng AI</h3>
+          {canAnalyze && (
+            <button
+              type="button"
+              className="career-button career-button--outline"
+              disabled={requesting || processing}
+              onClick={rerun}
+            >
+              {processing ? "Đang phân tích…" : analysis ? "Phân tích lại JD" : "Phân tích JD"}
+            </button>
+          )}
+        </div>
+        {error && <p role="alert">{error}</p>}
+        {scan?.status === "FAILED" && <p role="alert">Không thể hoàn tất phân tích JD.</p>}
+        {processing && <p role="status">Đang phân tích JD bằng AI…</p>}
+        {(analysis || (!processing && !error && scan?.status !== "FAILED" && !requesting)) && (
+          <p role={unavailable && !analysis ? "alert" : "status"}>{message}</p>
+        )}
         {analysis?.outdated && (
           <p>
             Kết quả thuộc ngày hoặc dữ liệu phân tích trước đó. Cần đối chiếu lại quy định hiện

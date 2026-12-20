@@ -1133,12 +1133,16 @@ export function createMockApiServer() {
       },
     },
   ];
+  const publishedScans = new Map();
   function publicJobDetail(job) {
     const company = publicJobCompanies.find((entry) => entry.id === job.companyId);
     return {
       id: job.id,
       company: { id: company?.id ?? job.companyId, name: company?.name ?? "Doanh nghiệp" },
       content: job.content,
+      revisionId: job.id + 10000,
+      revisionVersion: 1,
+      aiAnalysis: publishedScans.get(job.id) ?? null,
       publicationStatus: job.publicationStatus ?? "PUBLISHED",
       approvedDeadline: job.approvedDeadline ?? null,
       applicationsAvailable: true,
@@ -1711,6 +1715,28 @@ export function createMockApiServer() {
     if (!user || stateOf(user) !== "ACTIVE") {
       send(401, "Vui lòng đăng nhập để tiếp tục.");
       return;
+    }
+    const publishedScan = /^\/api\/jobs\/(\d+)\/revisions\/(\d+)\/scans(\/latest)?$/.exec(path);
+    if (publishedScan && req.method === (publishedScan[3] ? "GET" : "POST")) {
+      const job = publicJobs.find((entry) => entry.id === Number(publishedScan[1]));
+      if (job && publicJobDetail(job).revisionId === Number(publishedScan[2])) {
+        const { revisionId, revisionVersion } = publicJobDetail(job);
+        const version = publishedScan[3]
+          ? Number(url.searchParams.get("expectedRevisionVersion"))
+          : body.expectedRevisionVersion;
+        if (version !== revisionVersion) {
+          send(409, "40022 CONCURRENT_MODIFICATION");
+          return;
+        }
+        if (!publishedScan[3] && !publishedScans.has(job.id)) {
+          publishedScans.set(job.id, {
+            ...demoAnalysis({ id: revisionId, version, content: job.content }),
+            completedAt: new Date().toISOString(),
+          });
+        }
+        send(200, "Published analysis", publishedScans.get(job.id) ?? null);
+        return;
+      }
     }
     const latestScan = req.method === "GET" && path === `${scanPath}/latest`;
     const requestScan = req.method === "POST" && path === scanPath;
