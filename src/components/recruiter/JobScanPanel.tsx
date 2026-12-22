@@ -1,5 +1,10 @@
-import { displayDay } from "@/services/citationTimeline";
-import { CitationTimeline, CitationTitle } from "@/components/LegalCitation";
+import { LookupDate } from "@/components/LookupDate";
+import {
+  HistoricalReferences,
+  LookupSummary,
+  CitationTimeline,
+  CitationTitle,
+} from "@/components/LegalCitation";
 import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { FileSearch } from "lucide-react";
@@ -30,6 +35,7 @@ export function ScanFindingEvidence({
       {finding.verdict === "NEEDS_REVIEW" && <p className="jp-scan-review">Cần kiểm tra thêm</p>}
       {showExcerpt && <blockquote>{finding.spanText}</blockquote>}
       {showExplanation && <p>{finding.explanation}</p>}
+      {!!finding.citations.length && <strong>Căn cứ tại thời điểm tra cứu</strong>}
       {finding.citations.map((citation, index) => (
         <details className="jp-scan-citation" key={`${citation.nodeId}:${index}`}>
           <summary>
@@ -38,6 +44,7 @@ export function ScanFindingEvidence({
           <CitationTimeline citation={citation} />
         </details>
       ))}
+      <HistoricalReferences references={finding.historicalReferences} />
     </>
   );
 }
@@ -112,9 +119,7 @@ export function ScanResult({
       )}
       {report && (
         <>
-          <p className="jp-scan-date">
-            Ngày phân tích: {displayDay(scan.asOfDate) ?? "Chưa xác định"}
-          </p>
+          <LookupSummary day={scan.asOfDate} document={report.document} />
           {report.findings.map((finding, index) => (
             <article className="jp-scan-finding" key={index}>
               <div className="jp-scan-finding-heading">
@@ -175,7 +180,12 @@ export function JobScanPanel({
   localEdits: boolean;
   editSequence: number;
   recover: (jobId: number, signal: AbortSignal) => Promise<unknown>;
-  onResult?: (scan: ScanView | null, outdated: boolean, viewedVersion?: number) => void;
+  onResult?: (
+    scan: ScanView | null,
+    outdated: boolean,
+    viewedVersion?: number,
+    historical?: boolean,
+  ) => void;
   compact?: boolean;
   editorMode?: boolean;
   actionTarget?: HTMLElement | null;
@@ -186,13 +196,8 @@ export function JobScanPanel({
   const viewedRevision = revision ?? job?.workingRevision;
   const revisionId = viewedRevision?.id;
   const revisionVersion = viewedRevision?.version;
-  const { scan, error, requesting, analyzedSequence, start, rerun } = useJobScan(
-    job?.id,
-    revisionId,
-    revisionVersion,
-    recover,
-    editSequence,
-  );
+  const { asOfDate, setAsOfDate, scan, error, requesting, analyzedSequence, start, rerun } =
+    useJobScan(job?.id, revisionId, revisionVersion, recover, editSequence);
   const [pendingScan, setPendingScan] = useState<JobRevision | null>(null);
   useEffect(() => {
     if (!pendingScan) return;
@@ -207,8 +212,8 @@ export function JobScanPanel({
     Boolean(scan?.outdated) ||
     resultRevisionVersion !== revisionVersion;
   useEffect(() => {
-    onResult?.(scan, outdated, resultRevisionVersion);
-  }, [scan, outdated, onResult, resultRevisionVersion]);
+    onResult?.(scan, outdated, resultRevisionVersion, !!asOfDate);
+  }, [scan, outdated, onResult, resultRevisionVersion, asOfDate]);
   const reportId = useId();
   const [expandedScan, setExpandedScan] = useState<ScanView | null>(null);
   const completed = scan?.status === "COMPLETED";
@@ -226,6 +231,7 @@ export function JobScanPanel({
   );
   const actions = (
     <div className="jp-scan-actions">
+      <LookupDate value={asOfDate} onChange={setAsOfDate} disabled={busy} />
       {!editorMode && toggle}
       {(editorMode ? editable : viewedRevision) && (
         <button
@@ -268,6 +274,7 @@ export function JobScanPanel({
       if (error) return error;
       if (requesting) return "Đang tải phân tích…";
       if (!scan) return "Phân tích phiên bản đã lưu khi bạn sẵn sàng.";
+      if (completed && asOfDate) return "Kết quả tra cứu quá khứ · Chỉ dùng để tham khảo";
       if (outdated) return "Kết quả thuộc phiên bản trước. Hãy phân tích lại.";
       if (processing) return states[scan.status] + "…";
       if (scan.status === "FAILED")
@@ -334,8 +341,10 @@ export function JobScanPanel({
         <div className="jp-scan-full-report">
           <p className="jp-scan-note">
             {scan.mode === "stub" && "Stub: chưa phân tích AI · "}
-            {outdated && "Kết quả cần cập nhật · "}
-            Nếu nội dung không đổi, hệ thống có thể trả lại kết quả đã lưu.
+            {!asOfDate && outdated && "Kết quả cần cập nhật · "}
+            {asOfDate
+              ? "Kết quả tra cứu quá khứ không thay thế phân tích hiện tại khi gửi duyệt tin."
+              : "Nếu nội dung không đổi, hệ thống có thể trả lại kết quả đã lưu."}
           </p>
           {reportDetails}
         </div>

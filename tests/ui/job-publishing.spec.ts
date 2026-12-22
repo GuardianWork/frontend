@@ -1,3 +1,4 @@
+import { laws } from "../fixtures/legalTimeline";
 import { test, expect, login } from "./fixtures";
 import type { Page } from "@playwright/test";
 import type { Job, JobContent, RevisionHistory } from "../../src/services/jobs";
@@ -1452,4 +1453,91 @@ test("published analysis stays separate from the recruiter's newer draft", async
   await expect(page.locator(".jp-content-view mark")).toHaveText("Chỉ tuyển nam");
   await page.getByRole("button", { name: "Xem kết quả" }).click();
   await expect(page.locator(".jp-scan-warnings")).toContainText("Cần đối chiếu");
+});
+
+test("timeline employer loads historical scans by day and preserves empty review warnings", async ({
+  page,
+}) => {
+  await mockJobs(page, [makeJob(completeContent)]);
+  await page.route("**/revisions/91/scans/latest?*", (route) => {
+    const day = new URL(route.request().url()).searchParams.get("asOfDate");
+    return route.fulfill({
+      json: {
+        data: day
+          ? {
+              ...scanFixture(),
+              asOfDate: day,
+              outdated: true,
+              report: {
+                schemaVersion: "1",
+                document: null,
+                outcome: "NEEDS_REVIEW",
+                findings: [],
+                warnings: ["Không có văn bản phù hợp."],
+              },
+            }
+          : null,
+      },
+    });
+  });
+  await login(page, "owner_demo", true);
+  await page.goto("/rec/jobs?jobId=83");
+  await page.getByLabel("Ngày tra cứu").fill("1994-12-31");
+  await page.getByRole("button", { name: "Xem kết quả" }).click();
+  await expect(page.locator(".jp-scan-result")).toContainText("31/12/1994");
+  await expect(page.locator(".jp-scan-result")).toContainText("Không có văn bản phù hợp.");
+  await expect(page.locator(".jp-scan-finding")).toHaveCount(0);
+});
+
+test("timeline employer requests the same JD under all three laws", async ({ page }) => {
+  await mockJobs(page, [makeJob(completeContent)]);
+  await login(page, "owner_demo", true);
+  await page.goto("/rec/jobs?jobId=83");
+  for (const [index, day] of ["1998-06-01", "2018-06-01", "2023-06-01"].entries()) {
+    const doc = laws[index];
+    await page.route(
+      "**/revisions/91/scans",
+      (route) => {
+        expect(route.request().postDataJSON()).toEqual({
+          expectedRevisionVersion: 3,
+          asOfDate: day,
+        });
+        const scan = scanFixture();
+        const finding = scan.report!.findings[0];
+        return route.fulfill({
+          json: {
+            data: {
+              ...scan,
+              outdated: true,
+              asOfDate: day,
+              report: {
+                ...scan.report,
+                document: doc,
+                findings: [
+                  {
+                    ...finding,
+                    citations: [
+                      {
+                        ...finding.citations[0],
+                        versionValidFrom: doc.validFrom,
+                        documentNumber: doc.number,
+                        sourceUrl: null,
+                      },
+                    ],
+                  },
+                ],
+              },
+            },
+          },
+        });
+      },
+      { times: 1 },
+    );
+    await page.getByLabel("Ngày tra cứu").fill(day);
+    await page.getByRole("button", { name: "Kiểm tra nội dung với AI", exact: true }).click();
+    await page.getByRole("button", { name: "Xem kết quả", exact: true }).click();
+    await expect(page.locator(".jp-scan-result")).toContainText(doc.title);
+    await expect(page.locator(".jp-scan-citation summary")).toContainText(doc.number);
+    await expect(page.locator(".jp-scan-finding")).toHaveCount(1);
+  }
 });

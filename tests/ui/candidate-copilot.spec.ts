@@ -1,3 +1,4 @@
+import { laws, historical } from "../fixtures/legalTimeline";
 import { test, expect, login } from "./fixtures";
 import type { Page } from "@playwright/test";
 const response = {
@@ -38,7 +39,7 @@ test("questions request real backend responses, show pending and attach only ret
   let calls = 0;
   await page.route("**/api/candidates/me/legal-chat", async (route) => {
     calls++;
-    expect(route.request().postDataJSON().question).toContain("Điều 25");
+    expect(route.request().postDataJSON().question).toContain("thử việc 3 tháng");
     expect(route.request().headers().authorization).toMatch(/^Bearer /);
     await pending;
     await route.fulfill({ json: { status: 200, data: response } });
@@ -214,6 +215,7 @@ test("Article 17 links only to the official document and leaves unsafe sources a
       json: {
         data: {
           ...response,
+          document: laws[2],
           answer: "Xem Điều 17 Bộ luật Lao động 2019.",
           warnings: [],
           citations: [
@@ -317,4 +319,56 @@ test("Article 154 historical evidence distinguishes reconstructed and missing te
   await expect(sources.locator("blockquote")).toHaveCount(0);
   await first.scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath("historical-citation.png") });
+});
+
+test("timeline selects each law and keeps historical fallback separate without duplicating quotes", async ({
+  page,
+}) => {
+  await open(page);
+  const picker = page.getByLabel("Ngày tra cứu");
+  expect(await picker.inputValue()).toBe(await picker.getAttribute("max"));
+  for (const [index, day] of ["1998-06-01", "2018-06-01", "2023-06-01"].entries()) {
+    const doc = laws[index];
+    const fallback = index === 2;
+    await page.route(
+      "**/api/candidates/me/legal-chat",
+      (route) => {
+        expect(route.request().postDataJSON().asOfDate).toBe(day);
+        return route.fulfill({
+          json: {
+            data: {
+              ...response,
+              asOfDate: day,
+              document: doc,
+              answer: fallback ? "Chỉ tham khảo lịch sử. " + historical.quote : "Kết quả tra cứu",
+              status: fallback ? "INSUFFICIENT_CONTEXT" : "ANSWERED",
+              citations: fallback
+                ? []
+                : [
+                    {
+                      ...response.citations[0],
+                      nodeId: doc.id + ":art:25",
+                      documentNumber: doc.number,
+                    },
+                  ],
+              historicalReferences: fallback ? [historical] : [],
+            },
+          },
+        });
+      },
+      { times: 1 },
+    );
+    await picker.fill(day);
+    await page.locator("#legal-chat-input").fill("Tra cứu thử việc");
+    await page.getByRole("button", { name: "Gửi câu hỏi" }).click();
+    const answer = page.locator(".legal-lookup-summary").nth(index);
+    await expect(answer).toContainText(doc.title);
+    await expect(answer).toContainText(doc.number);
+    await expect(answer).toContainText(day.split("-").reverse().join("/"));
+  }
+  const last = page.getByRole("article", { name: "Phản hồi AI" }).last();
+  await expect(last.locator(".legal-chat-citations")).toHaveCount(0);
+  await expect(last.locator(".legal-history")).toContainText("Điều 163");
+  await expect(last.locator(".legal-history")).toContainText("đến trước 01/05/2013");
+  await expect(last.getByText(historical.quote)).toHaveCount(1);
 });

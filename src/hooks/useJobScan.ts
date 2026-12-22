@@ -23,7 +23,8 @@ export function useJobScan(
   onConflict: (id: number, signal: AbortSignal) => Promise<unknown>,
   editSequence = 0,
 ) {
-  const scope = `${jobId}:${revisionId}:${version}`;
+  const [asOfDate, setAsOfDate] = useState<string>();
+  const scope = `${jobId}:${revisionId}:${version}:${asOfDate ?? "today"}`;
   const [state, setState] = useState<Analysis>();
   const action = useRef<((request: boolean) => void) | undefined>(undefined);
   const latest = useRef({ onConflict, editSequence });
@@ -50,7 +51,7 @@ export function useJobScan(
       }
       try {
         const read = request ? requestSharedJobScan : getLatestJobScan;
-        const scan = await read(jobId, revisionId, version, signal);
+        const scan = await read(jobId, revisionId, version, signal, asOfDate);
         if (signal.aborted) return;
         setState({ scope, scan, sequence, loading: false, error: "" });
         readOnly = scan?.status === "COMPLETED";
@@ -84,10 +85,12 @@ export function useJobScan(
       active?.abort();
       document.removeEventListener("visibilitychange", refreshEmpty);
     };
-  }, [jobId, revisionId, version, scope]);
+  }, [jobId, revisionId, version, scope, asOfDate]);
 
   const current = saved && state?.scope === scope ? state : undefined;
   return {
+    asOfDate,
+    setAsOfDate,
     scan: current?.scan ?? null,
     error: current?.error ?? "",
     requesting: current?.loading ?? saved,

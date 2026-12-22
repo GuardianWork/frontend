@@ -1,4 +1,10 @@
-import { CitationTimeline, CitationTitle } from "@/components/LegalCitation";
+import { LookupDate } from "@/components/LookupDate";
+import {
+  HistoricalReferences,
+  LookupSummary,
+  CitationTimeline,
+  CitationTitle,
+} from "@/components/LegalCitation";
 import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { createFileRoute } from "@tanstack/react-router";
@@ -28,46 +34,40 @@ export const Route = createFileRoute("/can/copilot")({
       {
         name: "description",
         content:
-          "AI-assisted legal review for Vietnamese Labour Code 2019, probation ceilings, and overtime compliance.",
+          "AI-assisted legal review for Vietnamese labour law, probation ceilings, and overtime compliance.",
       },
     ],
   }),
   component: CandidateCopilotPage,
 });
 
-type QueryPreset = { id: string; question: string; badge: string };
+type QueryPreset = { id: string; question: string };
 const PRESETS: QueryPreset[] = [
   {
     id: "q-1",
-    badge: "Điều 25",
     question:
-      "Công ty yêu cầu tôi thử việc 3 tháng cho vị trí kỹ sư yêu cầu trình độ đại học. Theo Điều 25 Bộ luật Lao động 2019, tôi cần kiểm tra điều kiện gì?",
+      "Công ty yêu cầu tôi thử việc 3 tháng cho vị trí kỹ sư yêu cầu trình độ đại học. Tôi cần kiểm tra điều kiện gì?",
   },
   {
     id: "q-2",
-    badge: "Điều 98",
-    question:
-      "Theo Điều 98 Bộ luật Lao động 2019, làm thêm giờ ngày lễ được tính lương như thế nào?",
+    question: "Làm thêm giờ ngày lễ được tính lương như thế nào?",
   },
   {
     id: "q-3",
-    badge: "Điều 35",
     question:
-      "Theo Điều 35 Bộ luật Lao động 2019, người làm theo hợp đồng không xác định thời hạn cần báo trước khi nghỉ việc bao lâu và có ngoại lệ nào?",
+      "Người làm theo hợp đồng không xác định thời hạn cần báo trước khi nghỉ việc bao lâu và có ngoại lệ nào?",
   },
   {
     id: "q-4",
-    badge: "Điều 46",
-    question: "Theo Điều 46 Bộ luật Lao động 2019, điều kiện và cách tính trợ cấp thôi việc là gì?",
+    question: "Điều kiện và cách tính trợ cấp thôi việc là gì?",
   },
   {
     id: "q-5",
-    badge: "Điều 127",
-    question:
-      "Theo Điều 127 Bộ luật Lao động 2019, công ty có được phạt tiền và trừ lương thay cho xử lý kỷ luật không?",
+    question: "Công ty có được phạt tiền và trừ lương thay cho xử lý kỷ luật không?",
   },
 ];
 type Exchange = {
+  asOfDate?: string;
   id: number;
   question: string;
   answer: string;
@@ -97,6 +97,7 @@ const emptyConversation = (id: number): Conversation => ({
 });
 
 function CandidateCopilotPage() {
+  const [asOfDate, setAsOfDate] = useState<string>();
   const [conversations, setConversations] = useState<Conversation[]>([emptyConversation(0)]);
   const [activeId, setActiveId] = useState(0);
   const [copiedId, setCopiedId] = useState<number | null>(null);
@@ -140,7 +141,16 @@ function CandidateCopilotPage() {
     const controller = new AbortController();
     requestController.current = controller;
     setRequesting(true);
-    const exchange: Exchange = { id, question: trimmed, answer: "", status: "pending" };
+    const date = retryId
+      ? active.exchanges.find((item) => item.id === retryId)?.asOfDate
+      : asOfDate;
+    const exchange: Exchange = {
+      asOfDate: date,
+      id,
+      question: trimmed,
+      answer: "",
+      status: "pending",
+    };
     setConversations((previous) =>
       previous.map((conversation) =>
         conversation.id === conversationId
@@ -170,7 +180,7 @@ function CandidateCopilotPage() {
         ),
       );
     try {
-      const report = await askLegalQuestion(trimmed, controller.signal);
+      const report = await askLegalQuestion(trimmed, controller.signal, date);
       if (!controller.signal.aborted)
         update({ status: "completed", answer: report.answer, report });
     } catch (error) {
@@ -272,7 +282,6 @@ function CandidateCopilotPage() {
                     disabled={requesting}
                   >
                     <span>{topicNames[index]}</span>
-                    <span>{preset.badge}</span>
                   </button>
                 </li>
               ))}
@@ -304,14 +313,15 @@ function CandidateCopilotPage() {
             <div>
               <h1 id="legal-chat-title">Trợ lý pháp lý</h1>
             </div>
+            <LookupDate value={asOfDate} onChange={setAsOfDate} disabled={requesting} />
             <details className="legal-chat-method">
               <summary>
                 Tra cứu bằng AI
                 <ChevronDown size={14} aria-hidden="true" />
               </summary>
               <p>
-                AI tra cứu Bộ luật Lao động 2019 và đối chiếu trích dẫn với nguồn. Hãy kiểm tra xem
-                điều khoản còn hiệu lực không.
+                AI tra cứu pháp luật lao động theo ngày đã chọn và đối chiếu trích dẫn với nguồn.
+                Hãy kiểm tra xem điều khoản còn hiệu lực không.
               </p>
             </details>
           </header>
@@ -412,6 +422,12 @@ function CandidateCopilotPage() {
                                 {exchange.answer}
                               </ReactMarkdown>
                             </div>
+                            {exchange.report && (
+                              <LookupSummary
+                                document={exchange.report.document}
+                                day={exchange.report.asOfDate}
+                              />
+                            )}
                             {exchange.report?.status === "INSUFFICIENT_CONTEXT" && (
                               <p className="legal-chat-generic-note">
                                 Hãy bổ sung tình huống hoặc điều khoản để tra cứu lại.
@@ -421,8 +437,10 @@ function CandidateCopilotPage() {
                               <details className="legal-chat-citations">
                                 <summary>
                                   <BookOpen size={15} aria-hidden="true" />
-                                  Căn cứ được truy xuất · {exchange.report.citations.length} trích
-                                  dẫn
+                                  Căn cứ tại thời điểm tra cứu · {
+                                    exchange.report.citations.length
+                                  }{" "}
+                                  trích dẫn
                                   <ChevronDown size={14} aria-hidden="true" />
                                 </summary>
                                 <ul>
@@ -437,6 +455,10 @@ function CandidateCopilotPage() {
                                 </ul>
                               </details>
                             )}
+                            <HistoricalReferences
+                              references={exchange.report?.historicalReferences}
+                              answer={exchange.answer}
+                            />
                             {exchange.report?.warnings.map((warning, index) => (
                               <p key={index} className="legal-chat-generic-note">
                                 {warning}

@@ -1,6 +1,7 @@
+import { LookupSummary } from "@/components/LegalCitation";
+import { LookupDate } from "@/components/LookupDate";
 import { useJobScan } from "@/hooks/useJobScan";
 import { scanProcessing } from "@/services/jobScans";
-import { displayDay } from "@/services/citationTimeline";
 import type { PublicJobAnalysis } from "@/services/publicJobs";
 import { JobDescription } from "@/components/recruiter/JobDescription";
 import { JobAnalyzedDescription } from "@/components/recruiter/JobAnalyzedDescription";
@@ -26,7 +27,7 @@ export function PublicJobDescription({
   analysis?: PublicJobAnalysis | null;
   unavailable?: boolean;
 }) {
-  const { scan, requesting, error, rerun } = useJobScan(
+  const { asOfDate, setAsOfDate, scan, requesting, error, rerun } = useJobScan(
     jobId,
     revisionId,
     revisionVersion,
@@ -34,7 +35,7 @@ export function PublicJobDescription({
   );
   const canAnalyze = jobId && revisionId && revisionVersion !== undefined;
   const processing = scanProcessing(scan);
-  const analysis = scan?.status === "COMPLETED" ? scan : published;
+  const analysis = scan?.status === "COMPLETED" ? scan : asOfDate ? null : published;
   const report = analysis?.mode === "crawler" ? analysis.report : null;
   const message =
     unavailable && !analysis
@@ -52,6 +53,7 @@ export function PublicJobDescription({
       <section className="public-job-analysis__summary" aria-label="Phân tích JD bằng AI">
         <div className="public-job-analysis__heading">
           <h3>Phân tích JD bằng AI</h3>
+          {canAnalyze && <LookupDate value={asOfDate} onChange={setAsOfDate} />}
           {canAnalyze && (
             <button
               type="button"
@@ -77,7 +79,7 @@ export function PublicJobDescription({
         )}
         {report && (
           <>
-            <p>Ngày phân tích: {displayDay(analysis!.asOfDate) ?? "Chưa xác định"}</p>
+            <LookupSummary day={analysis!.asOfDate} document={report.document} />
             <p>Kết quả AI chỉ mang tính tham khảo, không xác nhận tuân thủ pháp luật.</p>
             {report.warnings.length > 0 && (
               <ul>
