@@ -1,12 +1,10 @@
-import { LookupSummary } from "@/components/LegalCitation";
 import { useState } from "react";
 import { useJobScan } from "@/hooks/useJobScan";
 import { scanProcessing } from "@/services/jobScans";
 import type { PublicJobAnalysis } from "@/services/publicJobs";
 import { JobDescription } from "@/components/recruiter/JobDescription";
 import { JobAnalyzedDescription } from "@/components/recruiter/JobAnalyzedDescription";
-import { ScanFindingEvidence } from "@/components/recruiter/JobScanPanel";
-import { scanOutcomeLabels, scanSeverityLabels } from "@/lib/job-content";
+import { scanOutcomeLabels } from "@/lib/job-content";
 import "@/components/recruiter/job-detail.css";
 import "./public-job-analysis.css";
 
@@ -47,7 +45,7 @@ export function PublicJobDescription({
         : analysis.mode === "stub"
           ? "Chế độ thử nghiệm — chưa thực hiện phân tích AI."
           : report
-            ? `${scanOutcomeLabels[report.outcome]} · ${report.findings.length} phát hiện`
+            ? scanOutcomeLabels[report.outcome]
             : "Chưa có kết quả phân tích AI cho nội dung đang công bố.";
 
   return (
@@ -83,7 +81,7 @@ export function PublicJobDescription({
       <div className="public-job-analysis__summary">
         {(error || scan?.status === "FAILED") && <p role="alert">Phân tích thất bại</p>}
         {processing && <p role="status">Đang phân tích JD bằng AI…</p>}
-        {(!report || expanded) &&
+        {(!report || (expanded && !report.findings.length)) &&
           (analysis || (!processing && !error && scan?.status !== "FAILED" && !requesting)) && (
             <p role={unavailable && !analysis ? "alert" : "status"}>{message}</p>
           )}
@@ -93,28 +91,11 @@ export function PublicJobDescription({
             hành.
           </p>
         )}
-        {expanded && report && <LookupSummary document={report.document} />}
       </div>
       {expanded && report?.findings.length ? (
         <JobAnalyzedDescription value={value} findings={report.findings} />
       ) : (
         <JobDescription value={value} />
-      )}
-      {expanded && !!report?.findings.length && (
-        <details className="public-job-analysis__report">
-          <summary>Xem toàn bộ {report.findings.length} phát hiện</summary>
-          {report.findings.map((finding, index) => (
-            <article className="jp-scan-finding" key={index}>
-              <div className="jp-scan-finding-heading">
-                <h4>Phát hiện {index + 1}</h4>
-                <span className={`jp-scan-severity jp-scan-severity-${finding.severity}`}>
-                  Mức độ: {scanSeverityLabels[finding.severity]}
-                </span>
-              </div>
-              <ScanFindingEvidence finding={finding} />
-            </article>
-          ))}
-        </details>
       )}
     </div>
   );

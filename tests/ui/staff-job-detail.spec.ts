@@ -86,8 +86,8 @@ test("Staff requests the viewed revision explicitly and shows safe report text",
   await expect(page.locator(".staff-jobs-content mark")).toContainText(["Kiểm tra chứng từ"]);
   await expect(page.locator(".jp-scan-warnings")).toHaveCount(0);
   await expect(page.locator(".staff-known-scan img")).toHaveCount(0);
-  const source = page.locator(".jp-scan-citation");
-  await source.locator("summary").press("Enter");
+  const source = page.locator(".jp-inline-citation");
+  await expect(source).toHaveAttribute("open", "");
   await expect(source).not.toContainText("Ngày tra cứu:");
   await expect(source).toContainText("Phiên bản từ 01/01/2026 đến trước 01/01/2027");
   await expect(source).toContainText("Chưa xác minh hiệu lực tại ngày tra cứu");
@@ -117,7 +117,8 @@ test("Staff completed report stays readable beside the review rail", async ({ pa
   await page.getByRole("button", { name: "Xem kết quả", exact: true }).click();
   await expect(page.locator(".staff-jobs-content mark")).toContainText(["Kiểm tra chứng từ"]);
   expect(latest.reads).toBe(0);
-  const report = page.locator(".staff-known-scan .jp-scan-result");
+  await expect(page.locator(".staff-known-scan .jp-scan-result")).toHaveCount(0);
+  const report = page.locator(".jp-inline-finding");
   await expect(
     report.getByText("Cần đối chiếu ngữ cảnh của mô tả trước khi đưa ra quyết định."),
   ).toBeVisible();

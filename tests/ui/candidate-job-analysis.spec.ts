@@ -150,9 +150,9 @@ test("reports retain findings outside unique description passages", async ({ pag
   await page.goto("/jobs?job=42");
   await expect(page.locator(".jp-inline-mark")).toHaveCount(0);
   await page.getByRole("button", { name: "Xem kết quả", exact: true }).click();
-  await page.getByText("Xem toàn bộ 1 phát hiện", { exact: true }).click();
-  await expect(page.locator(".public-job-analysis__report")).toContainText(unmatched.explanation);
-  await expect(page.locator(".public-job-analysis__report")).not.toContainText(unmatched.spanText);
+  await expect(page.locator(".public-job-analysis__report")).toHaveCount(0);
+  await expect(page.locator(".jp-inline-finding")).toContainText(unmatched.explanation);
+  await expect(page.locator(".jp-inline-finding")).not.toContainText(unmatched.spanText);
 });
 
 test("zero findings remain advisory and a revoked job removes its analysis", async ({ page }) => {
@@ -176,9 +176,7 @@ test("zero findings remain advisory and a revoked job removes its analysis", asy
   );
   await page.goto("/jobs?job=42");
   await page.getByRole("button", { name: "Xem kết quả", exact: true }).click();
-  await expect(
-    page.getByText("Chưa phát hiện rủi ro trong phạm vi kiểm tra · 0 phát hiện"),
-  ).toBeVisible();
+  await expect(page.getByText("Chưa phát hiện rủi ro trong phạm vi kiểm tra")).toBeVisible();
   await expect(
     page.getByText("Kết quả AI chỉ mang tính tham khảo, không xác nhận tuân thủ pháp luật."),
   ).toHaveCount(0);
@@ -218,11 +216,15 @@ test("candidate requests analysis for the published version and sees the shared 
   expect((await request).postDataJSON()).toEqual({ expectedRevisionVersion: 1 });
   const result = page.locator(".public-job-analysis__summary");
   await page.getByRole("button", { name: "Xem kết quả", exact: true }).click();
-  await expect(result.getByRole("status")).toBeVisible();
+  await expect(
+    page.locator(".public-job-analysis__summary [role=status], .jp-inline-finding").first(),
+  ).toBeVisible();
   await expect(result).not.toContainText("Dữ liệu minh họa");
   await page.reload();
   await page.getByRole("button", { name: "Xem kết quả", exact: true }).click();
-  await expect(result.getByRole("status")).toBeVisible();
+  await expect(
+    page.locator(".public-job-analysis__summary [role=status], .jp-inline-finding").first(),
+  ).toBeVisible();
   await expect(result).not.toContainText("Dữ liệu minh họa");
 });
 
@@ -304,13 +306,11 @@ test("timeline candidate JD links history by original index and drops out-of-ran
   await expect(page.getByLabel("Ngày tra cứu")).toHaveCount(0);
   await page.getByRole("button", { name: "Phân tích JD", exact: true }).click();
   await page.getByRole("button", { name: "Xem kết quả", exact: true }).click();
-  await expect(page.locator(".legal-lookup-summary")).toContainText(laws[1].title);
-  await page.locator(".public-job-analysis__report summary").first().click();
-  const results = page.locator(".jp-scan-finding");
+  await expect(page.locator(".legal-lookup-summary")).toHaveCount(0);
+  const results = page.locator(".jp-inline-finding");
   await expect(results).toHaveCount(2);
-  await expect(results.first().locator(".legal-history")).toHaveCount(0);
-  await expect(results.last()).toContainText("Cần kiểm tra thêm");
-  await expect(results.last()).toContainText(historical.quote);
-  await expect(page.locator(".jp-inline-finding").first()).toContainText(historical.quote);
+  await expect(results.last().locator(".legal-history")).toHaveCount(0);
+  await expect(results.first()).toContainText("Cần kiểm tra thêm");
+  await expect(results.first()).toContainText(historical.quote);
   await expect(page.getByText("Sai chỉ số")).toHaveCount(0);
 });

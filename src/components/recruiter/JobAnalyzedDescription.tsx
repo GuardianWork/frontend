@@ -38,7 +38,7 @@ function sliceInline(nodes: ElementContent[], start: number, end: number): Eleme
 }
 
 // Match the rendered text, so emphasis/list markup never becomes part of a quotation.
-// Ambiguous repeated passages stay in the report rather than marking an unrelated occurrence.
+// Only highlight a passage when it has a unique match.
 function annotate(findings: ScanFinding[]) {
   const processed = new WeakSet<Root>();
   return () => (tree: Root) => {
@@ -61,6 +61,7 @@ function annotate(findings: ScanFinding[]) {
       }
     };
     walk(tree);
+    const unmatched = new Set(findings.keys());
     const ranges = findings.flatMap((finding, index) => {
       if (!finding.spanText.trim()) return [];
       const start = text.indexOf(finding.spanText);
@@ -77,7 +78,10 @@ function annotate(findings: ScanFinding[]) {
           .split(",")
           .filter(Boolean),
       );
-      matches.forEach((match) => ids.add(String(match.index)));
+      matches.forEach((match) => {
+        ids.add(String(match.index));
+        unmatched.delete(match.index);
+      });
       position.block.properties.dataFindingIds = [...ids].join(",");
       const boundaries = [
         ...new Set([
@@ -158,6 +162,16 @@ function annotate(findings: ScanFinding[]) {
         parent.children.splice(parent.children.indexOf(block), 1, ...chunks);
       }
     }
+    // A finding may refer to another field or repeated text. Keep it visible without
+    // highlighting an arbitrary passage.
+    if (unmatched.size) {
+      tree.children.push({
+        type: "element",
+        tagName: "p",
+        properties: { dataFindingIds: [...unmatched].join(",") },
+        children: [],
+      });
+    }
   };
 }
 
@@ -223,7 +237,7 @@ function Passage({
           );
         })}
       </div>
-      <div className="jp-inline-passage-text">{children}</div>
+      {children && <div className="jp-inline-passage-text">{children}</div>}
     </Tag>
   );
 }
