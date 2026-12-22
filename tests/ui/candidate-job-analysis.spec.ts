@@ -65,9 +65,10 @@ test("candidate reads published AI findings and citations beside the JD", async 
   await expect(
     page.getByRole("heading", { name: detail.content.title, exact: true }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "Phân tích JD bằng AI", exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("Phân tích JD bằng AI", { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel("Ngày tra cứu")).toHaveCount(0);
+  await expect(page.locator(".jp-inline-mark")).toHaveCount(0);
+  await page.getByRole("button", { name: "Xem kết quả", exact: true }).click();
   await expect(page.locator(".jp-inline-mark")).toHaveText(finding.spanText);
   const result = page.locator(".jp-inline-finding");
   await expect(result.getByRole("link", { name: /Xem văn bản gốc/ })).toHaveAttribute(
@@ -120,6 +121,7 @@ test("older reports stay readable with a clear warning and stub reports never cl
     }),
   );
   await page.goto("/can/jobs?job=42");
+  await page.getByRole("button", { name: "Xem kết quả", exact: true }).click();
   await expect(page.getByText(/Kết quả thuộc ngày hoặc dữ liệu phân tích trước đó/)).toBeVisible();
   await expect(page.locator(".jp-inline-finding")).toContainText(finding.explanation);
   stub = true;
@@ -147,9 +149,10 @@ test("reports retain findings outside unique description passages", async ({ pag
   );
   await page.goto("/jobs?job=42");
   await expect(page.locator(".jp-inline-mark")).toHaveCount(0);
+  await page.getByRole("button", { name: "Xem kết quả", exact: true }).click();
   await page.getByText("Xem toàn bộ 1 phát hiện", { exact: true }).click();
   await expect(page.locator(".public-job-analysis__report")).toContainText(unmatched.explanation);
-  await expect(page.locator(".public-job-analysis__report")).toContainText(unmatched.spanText);
+  await expect(page.locator(".public-job-analysis__report")).not.toContainText(unmatched.spanText);
 });
 
 test("zero findings remain advisory and a revoked job removes its analysis", async ({ page }) => {
@@ -172,6 +175,7 @@ test("zero findings remain advisory and a revoked job removes its analysis", asy
     ),
   );
   await page.goto("/jobs?job=42");
+  await page.getByRole("button", { name: "Xem kết quả", exact: true }).click();
   await expect(
     page.getByText("Chưa phát hiện rủi ro trong phạm vi kiểm tra · 0 phát hiện"),
   ).toBeVisible();
@@ -213,10 +217,12 @@ test("candidate requests analysis for the published version and sees the shared 
   await page.getByRole("button", { name: "Phân tích JD", exact: true }).click();
   expect((await request).postDataJSON()).toEqual({ expectedRevisionVersion: 1 });
   const result = page.locator(".public-job-analysis__summary");
-  await expect(result.locator(".legal-lookup-summary")).toBeVisible();
+  await page.getByRole("button", { name: "Xem kết quả", exact: true }).click();
+  await expect(result.getByRole("status")).toBeVisible();
   await expect(result).not.toContainText("Dữ liệu minh họa");
   await page.reload();
-  await expect(result.locator(".legal-lookup-summary")).toBeVisible();
+  await page.getByRole("button", { name: "Xem kết quả", exact: true }).click();
+  await expect(result.getByRole("status")).toBeVisible();
   await expect(result).not.toContainText("Dữ liệu minh họa");
 });
 
@@ -250,6 +256,7 @@ test("candidate follows another role's analysis without starting a scan", async 
   await expect(page.getByRole("button", { name: "Đang phân tích…" })).toBeDisabled({
     timeout: 15000,
   });
+  await page.getByRole("button", { name: "Xem kết quả", exact: true }).click();
   await expect(page.locator(".jp-inline-mark")).toHaveText(finding.spanText);
   expect(posts).toBe(0);
 });
@@ -260,13 +267,15 @@ test("timeline candidate JD links history by original index and drops out-of-ran
   await login(page, "candidate_demo");
   const day = "2018-06-01";
   await page.route("**/api/jobs/42", (route) =>
-    route.fulfill({ json: { data: { ...detail, revisionId: 91, revisionVersion: 3 } } }),
+    route.fulfill({
+      json: { data: { ...detail, aiAnalysis: null, revisionId: 91, revisionVersion: 3 } },
+    }),
   );
   await page.route("**/revisions/91/scans/latest?*", (route) =>
     route.fulfill({ json: { data: null } }),
   );
   await page.route("**/revisions/91/scans", (route) => {
-    expect(route.request().postDataJSON()).toEqual({ expectedRevisionVersion: 3, asOfDate: day });
+    expect(route.request().postDataJSON()).toEqual({ expectedRevisionVersion: 3 });
     return route.fulfill({
       json: {
         data: {
@@ -292,8 +301,9 @@ test("timeline candidate JD links history by original index and drops out-of-ran
     });
   });
   await page.goto("/can/jobs?job=42");
-  await page.getByLabel("Ngày tra cứu").fill(day);
+  await expect(page.getByLabel("Ngày tra cứu")).toHaveCount(0);
   await page.getByRole("button", { name: "Phân tích JD", exact: true }).click();
+  await page.getByRole("button", { name: "Xem kết quả", exact: true }).click();
   await expect(page.locator(".legal-lookup-summary")).toContainText(laws[1].title);
   await page.locator(".public-job-analysis__report summary").first().click();
   const results = page.locator(".jp-scan-finding");

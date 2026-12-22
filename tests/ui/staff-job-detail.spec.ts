@@ -80,28 +80,26 @@ test("Staff requests the viewed revision explicitly and shows safe report text",
   latest.scan.report.warnings = ["<img src=x onerror=alert(1)> Cần đối chiếu ngữ cảnh."];
   await open();
   expect(latest.reads).toBe(0);
-  await page.getByRole("button", { name: "Phân tích JD bằng AI", exact: true }).click();
+  await page.getByRole("button", { name: "Phân tích JD", exact: true }).click();
+  await expect(page.locator(".staff-jobs-content mark")).toHaveCount(0);
+  await page.getByRole("button", { name: "Xem kết quả", exact: true }).click();
   await expect(page.locator(".staff-jobs-content mark")).toContainText(["Kiểm tra chứng từ"]);
-  await page.locator(".staff-ai-report > summary").press("Enter");
-  await expect(page.locator(".jp-scan-warnings")).toContainText("<img src=x onerror=alert(1)>");
+  await expect(page.locator(".jp-scan-warnings")).toHaveCount(0);
   await expect(page.locator(".staff-known-scan img")).toHaveCount(0);
   const source = page.locator(".jp-scan-citation");
   await source.locator("summary").press("Enter");
-  await expect(source).toContainText("Ngày tra cứu: 01/11/2026");
+  await expect(source).not.toContainText("Ngày tra cứu:");
   await expect(source).toContainText("Phiên bản từ 01/01/2026 đến trước 01/01/2027");
   await expect(source).toContainText("Chưa xác minh hiệu lực tại ngày tra cứu");
   await expect(source.getByRole("link", { name: /Xem văn bản gốc/ })).toHaveAttribute(
     "href",
     latest.scan.report.findings[0].citations[0].sourceUrl,
   );
-  await page.locator(".jp-scan-disclosure > summary").click();
-  await expect(page.locator(".jp-scan-snapshot")).toContainText(api.review.content.description);
+  await expect(page.locator(".jp-scan-snapshot, .jp-scan-finding > blockquote")).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("post-analysis-desktop.png") });
   const reads = latest.reads;
   await page.reload();
-  await expect(
-    page.getByRole("button", { name: "Phân tích JD bằng AI", exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Phân tích JD", exact: true })).toBeVisible();
   expect(latest.reads).toBe(reads);
 });
 
@@ -115,25 +113,17 @@ test("Staff completed report stays readable beside the review rail", async ({ pa
     return route.fulfill({ json: { data: completedScan(api.review) } });
   });
   await open();
+  await expect(page.locator(".staff-jobs-content mark")).toHaveCount(0);
+  await page.getByRole("button", { name: "Xem kết quả", exact: true }).click();
   await expect(page.locator(".staff-jobs-content mark")).toContainText(["Kiểm tra chứng từ"]);
   expect(latest.reads).toBe(0);
-  const report = page.locator(".staff-ai-report");
-  const summary = report.locator(":scope > summary");
-  await expect(summary).toBeVisible();
-  const summaryBox = await summary.boundingBox();
-  expect(summaryBox!.width).toBeGreaterThan(200);
-  expect(summaryBox!.height).toBeLessThan(50);
-  const footnote = page.locator(".staff-scan-footnote");
-  const footnoteBox = await footnote.boundingBox();
-  expect(footnoteBox!.y).toBeGreaterThanOrEqual(summaryBox!.y + summaryBox!.height);
-  await summary.press("Enter");
-  await expect(report).toHaveAttribute("open", "");
+  const report = page.locator(".staff-known-scan .jp-scan-result");
   await expect(
     report.getByText("Cần đối chiếu ngữ cảnh của mô tả trước khi đưa ra quyết định."),
   ).toBeVisible();
-  await summary.press("Enter");
-  await expect(report).not.toHaveAttribute("open", "");
-  await summary.scrollIntoViewIfNeeded();
+  await page.getByRole("button", { name: "Ẩn kết quả" }).press("Enter");
+  await expect(report).toHaveCount(0);
+  await expect(page.locator(".staff-jobs-content mark")).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("completed-report-desktop.png") });
 });
 
@@ -157,9 +147,9 @@ test("Staff uses the same POST to poll and stops at COMPLETED", async ({ page })
     });
   });
   await open();
-  await page.getByRole("button", { name: "Phân tích JD bằng AI", exact: true }).click();
+  await page.getByRole("button", { name: "Phân tích JD", exact: true }).click();
   await expect(page.locator(".jp-scan-status")).toContainText("Đang chờ phân tích");
-  await expect(page.locator(".staff-ai-report")).toBeVisible({ timeout: 10000 });
+  await expect(page.locator(".staff-known-scan .jp-scan-toggle")).toBeVisible({ timeout: 10000 });
   await page.waitForTimeout(2200);
   expect(requests).toBe(3);
 });
@@ -174,12 +164,10 @@ for (const status of [400, 403, 404, 409, 503]) {
     });
     await open();
     const loads = api.detailLoads;
-    await page.getByRole("button", { name: "Phân tích JD bằng AI", exact: true }).click();
+    await page.getByRole("button", { name: "Phân tích JD", exact: true }).click();
     if (status === 409) {
       await expect.poll(() => api.detailLoads).toBeGreaterThan(loads);
-      await expect(
-        page.getByRole("button", { name: "Phân tích JD bằng AI", exact: true }),
-      ).toBeVisible();
+      await expect(page.getByRole("button", { name: "Phân tích JD", exact: true })).toBeVisible();
     } else await expect(page.locator(".staff-known-scan [role=alert]")).toBeVisible();
     await page.waitForTimeout(2200);
     expect(requests).toBe(1);
@@ -198,13 +186,13 @@ test("Staff failure is terminal and a repeated request returns the same failed s
     report: null,
   } as unknown as ReturnType<typeof completedScan>;
   await open();
-  await page.getByRole("button", { name: "Phân tích JD bằng AI", exact: true }).click();
-  await expect(page.locator(".jp-scan-status")).toContainText("Không thể hoàn tất");
+  await page.getByRole("button", { name: "Phân tích JD", exact: true }).click();
+  await expect(page.locator(".jp-scan-status")).toHaveText("Phân tích thất bại");
   await page.waitForTimeout(2200);
   expect(latest.reads).toBe(1);
   await page.getByRole("button", { name: "Kiểm tra trạng thái phân tích", exact: true }).click();
   await expect.poll(() => latest.reads).toBe(2);
-  await expect(page.locator(".staff-known-scan")).toContainText("trạng thái thất bại này");
+  await expect(page.locator(".staff-known-scan")).toContainText("Phân tích thất bại");
 });
 
 test("Staff clears old annotations on version change and ignores a late scan response", async ({
@@ -222,14 +210,12 @@ test("Staff clears old annotations on version change and ignores a late scan res
     await route.fulfill({ json: { data: completedScan(api.review) } }).catch(() => {});
   });
   await open();
-  await page.getByRole("button", { name: "Phân tích JD bằng AI", exact: true }).click();
+  await page.getByRole("button", { name: "Phân tích JD", exact: true }).click();
   await expect.poll(() => started).toBe(true);
   api.review.revisionVersion++;
   await page.getByRole("button", { name: "Tải lại bản tin", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "Phân tích JD bằng AI", exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Phân tích JD", exact: true })).toBeVisible();
   release();
   await expect(page.locator(".staff-jobs-content mark")).toHaveCount(0);
-  await expect(page.locator(".staff-ai-report")).toHaveCount(0);
+  await expect(page.locator(".staff-known-scan .jp-scan-toggle")).toHaveCount(0);
 });

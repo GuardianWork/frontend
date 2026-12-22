@@ -211,7 +211,7 @@ function Passage({
                           <ChevronDown size={16} className="jp-inline-chevron" aria-hidden="true" />
                         </summary>
                         <div className="jp-inline-citation-body">
-                          <CitationTimeline citation={citation} />
+                          <CitationTimeline citation={citation} showLookupDate={false} />
                         </div>
                       </details>
                     ))}

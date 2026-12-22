@@ -436,9 +436,14 @@
   body[data-portal="staff"] main .staff-job-detail .staff-known-scan > :is(p, .jp-scan-result) {
     flex-basis: 100%;
   }
-  body[data-portal="staff"] main .staff-job-detail .staff-ai-report {
-    flex: 1 1 100%;
-    min-width: 0;
+  body[data-portal="staff"] main .staff-job-detail .staff-known-scan > .jp-scan-heading {
+    width: 100%;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  body[data-portal="staff"] main .staff-job-detail .staff-known-scan h4#job-legal-review-title {
+    margin: 0;
   }
   body[data-portal="staff"] main .staff-job-detail .staff-preliminary-review {
     margin: 0 24px 20px;
@@ -469,7 +474,7 @@
     padding: 24px;
   }
   body[data-portal="staff"] main .staff-job-detail .staff-job-legal-review {
-    margin: 16px 0 0;
+    margin: 0 0 12px;
     padding: 0;
     border: 0;
   }
@@ -486,12 +491,6 @@
     color: var(--color-ink-2);
     font-size: 13px;
     line-height: 20px;
-  }
-  body[data-portal="staff"] main .staff-job-detail .staff-ai-report > summary {
-    width: fit-content;
-    color: var(--color-discovery-deep);
-    font-weight: 600;
-    cursor: pointer;
   }
   body[data-portal="staff"] main .staff-job-detail .staff-preliminary-review > summary {
     cursor: pointer;

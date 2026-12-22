@@ -964,9 +964,11 @@ function JobDetail({
 
           <div className="career-detail__main">
             <section aria-labelledby="detail-description">
-              <h2 id="detail-description">Mô tả công việc</h2>
               {isSampleListing(job) ? (
-                <JobDescription value={job.description} />
+                <>
+                  <h2 id="detail-description">Mô tả công việc</h2>
+                  <JobDescription value={job.description} />
+                </>
               ) : (
                 <PublicJobDescription
                   value={job.description}

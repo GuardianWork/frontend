@@ -1,7 +1,7 @@
 import { ApiError } from "@/services/api";
 import { jobEditorIssues } from "@/lib/job-content-validation";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { scanProcessing, type ScanView } from "@/services/jobScans";
+import { useEffect, useRef, useState } from "react";
+import { scanProcessing } from "@/services/jobScans";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useBlocker } from "@tanstack/react-router";
 import {
@@ -47,7 +47,7 @@ import {
   type JobPreview,
   type RevisionHistory,
 } from "@/services/jobs";
-import { JobScanPanel } from "./JobScanPanel";
+import { JobScanPanel, type JobScanState } from "./JobScanPanel";
 import { JobContentEditor } from "./JobContentEditor";
 import { JobContentView } from "./JobContentView";
 import { JobReviewSectionDialog } from "./JobReviewSectionDialog";
@@ -158,22 +158,15 @@ export function JobWorkspace({
   dirtyRef.current = dirty;
   const [view, setView] = useState<View>(!initialJob || guided ? "edit" : "latest");
   const [analysisActionTarget, setAnalysisActionTarget] = useState<HTMLDivElement | null>(null);
-  const [editorAnalysisTarget, setEditorAnalysisTarget] = useState<HTMLDivElement | null>(null);
+  const [analysisResultTarget, setAnalysisResultTarget] = useState<HTMLDivElement | null>(null);
+  const scanTargets = { actions: setAnalysisActionTarget, results: setAnalysisResultTarget };
   const [scanEditSequence, setScanEditSequence] = useState(0);
-  const [analysis, setAnalysis] = useState<{
-    scan: ScanView | null;
-    outdated: boolean;
-    historical?: boolean;
-    viewedVersion?: number;
-  }>({
+  const [analysis, setAnalysis] = useState<JobScanState>({
     scan: null,
     outdated: false,
+    expanded: false,
+    failed: false,
   });
-  const receiveAnalysis = useCallback(
-    (scan: ScanView | null, outdated: boolean, viewedVersion?: number, historical?: boolean) =>
-      setAnalysis({ scan, outdated, viewedVersion, historical }),
-    [],
-  );
   const [dialogDirty, setDialogDirty] = useState(false);
   const [editSection, setEditSection] = useState<number | null>(null);
   const editTrigger = useRef<HTMLElement | null>(null);
@@ -212,7 +205,8 @@ export function JobWorkspace({
     analysis.scan.revisionId === newestRevision?.id &&
     analysis.viewedVersion === newestRevision?.version &&
     analysis.scan.mode !== "stub";
-  const currentFindings = analysisCurrent ? (analysis.scan?.report?.findings ?? []) : [];
+  const currentFindings =
+    analysis.expanded && analysisCurrent ? (analysis.scan?.report?.findings ?? []) : [];
   const can = (action: string) =>
     job?.status !== "SUSPENDED" && job?.availableActions.includes(action);
   const invalidate = () => {
@@ -393,10 +387,11 @@ export function JobWorkspace({
       editable={editable}
       localEdits={dialogDirty || dirty}
       editSequence={scanEditSequence}
-      onResult={receiveAnalysis}
+      onResult={setAnalysis}
+      statusInHeading={view === "latest"}
       editorMode={guided || view === "edit"}
       actionTarget={analysisActionTarget}
-      editorTarget={editorAnalysisTarget}
+      resultTarget={analysisResultTarget}
       autoReady={Boolean(content.description?.trim())}
       saveForScan={
         guided && step === 1 && job && dirty
@@ -407,7 +402,6 @@ export function JobWorkspace({
               })
           : undefined
       }
-      compact={!guided && view === "latest"}
       recover={async (id, signal) => {
         const fresh = await getJob(id);
         if (signal.aborted) return fresh;
@@ -554,12 +548,7 @@ export function JobWorkspace({
               </button>
             )}
           </nav>
-          <div
-            className="jp-detail-scan-slot"
-            hidden={guided || view === "edit" || view === "history"}
-          >
-            {view !== "published" && scanPanel}
-          </div>
+          {view !== "published" && scanPanel}
           {view === "latest" && job && (
             <div className="jp-preview">
               {newestRevision ? (
@@ -573,25 +562,25 @@ export function JobWorkspace({
                       </p>
                     </div>
                     <span
+                      hidden={analysisCurrent && !analysis.expanded}
                       className={`jp-analysis-count${analysisCurrent && currentFindings.length ? " jp-analysis-count--findings" : ""}`}
-                      role="status"
+                      role={analysis.failed ? "alert" : "status"}
                     >
-                      {analysis.historical && analysis.scan?.status === "COMPLETED"
-                        ? "Tra cứu quá khứ"
-                        : analysisCurrent
-                          ? `${currentFindings.length} phát hiện`
-                          : scanProcessing(analysis.scan)
-                            ? "Đang phân tích"
-                            : analysis.scan?.status === "FAILED"
-                              ? "Phân tích thất bại"
-                              : analysis.scan?.mode === "stub"
-                                ? "Chế độ thử nghiệm"
-                                : analysis.scan
-                                  ? "Kết quả cần cập nhật"
-                                  : "Chưa phân tích"}
+                      {analysisCurrent
+                        ? `${currentFindings.length} phát hiện`
+                        : scanProcessing(analysis.scan)
+                          ? "Đang phân tích"
+                          : analysis.failed
+                            ? "Phân tích thất bại"
+                            : analysis.scan?.mode === "stub"
+                              ? "Chế độ thử nghiệm"
+                              : analysis.scan
+                                ? "Kết quả cần cập nhật"
+                                : "Chưa phân tích"}
                     </span>
                   </div>
                   <JobContentView
+                    scanTargets={scanTargets}
                     content={newestRevision.content}
                     showTitle={false}
                     findings={currentFindings}
@@ -627,7 +616,7 @@ export function JobWorkspace({
               <JobContentEditor
                 analysisFindings={currentFindings}
                 analysisActions={<div ref={setAnalysisActionTarget} />}
-                analysisTargetRef={setEditorAnalysisTarget}
+                analysisTargetRef={setAnalysisResultTarget}
                 invalidField={invalidField}
                 step={guided ? step : undefined}
                 content={content}
@@ -724,6 +713,7 @@ export function JobWorkspace({
                 </div>
               )}
               <JobContentView
+                scanTargets={scanTargets}
                 content={preview.content}
                 findings={previewCurrent ? currentFindings : []}
                 onEdit={guided && editable ? openReviewSection : undefined}
@@ -750,7 +740,7 @@ export function JobWorkspace({
                   ref={submitTrigger}
                   disabled={busy || !preview.submissionEligible || !previewCurrent}
                   onClick={() => {
-                    if (!analysisCurrent || analysis.historical) setConfirmUnanalyzed(true);
+                    if (!analysisCurrent) setConfirmUnanalyzed(true);
                     else sendForReview();
                   }}
                 >
@@ -1048,7 +1038,10 @@ export function JobWorkspace({
   );
 }
 function PublishedContent({ job, scope }: { job: Job; scope: string }) {
-  const [scan, setScan] = useState<ScanView | null>(null);
+  const [analysis, setAnalysis] = useState<JobScanState>();
+  const [actions, setActions] = useState<HTMLDivElement | null>(null);
+  const [results, setResults] = useState<HTMLDivElement | null>(null);
+  const scan = analysis?.expanded ? analysis.scan : null;
   const published = useQuery({
     queryKey: ["job-published", scope, job.id, job.publishedRevisionId],
     queryFn: () => findPublished(job),
@@ -1083,7 +1076,8 @@ function PublishedContent({ job, scope }: { job: Job; scope: string }) {
       ) : (
         <>
           <JobScanPanel
-            compact
+            actionTarget={actions}
+            resultTarget={results}
             job={job}
             revision={published.data}
             busy={published.isFetching}
@@ -1091,9 +1085,10 @@ function PublishedContent({ job, scope }: { job: Job; scope: string }) {
             localEdits={false}
             editSequence={0}
             recover={() => published.refetch()}
-            onResult={setScan}
+            onResult={setAnalysis}
           />
           <JobContentView
+            scanTargets={{ actions: setActions, results: setResults }}
             content={published.data.content}
             findings={
               scan?.revisionId === published.data.id &&

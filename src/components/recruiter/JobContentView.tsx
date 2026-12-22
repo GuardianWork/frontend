@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { JobReviewDetails } from "./JobReviewDetails";
 import type { JobContent } from "@/services/jobs";
 import {
@@ -18,6 +18,7 @@ export function JobContentView({
   showTitle = true,
   findings = [],
   descriptionAnalysis,
+  scanTargets,
 }: {
   content: JobContent;
   onEdit?: (step: number, field?: string) => void;
@@ -25,6 +26,7 @@ export function JobContentView({
   showTitle?: boolean;
   findings?: ScanFinding[];
   descriptionAnalysis?: ReactNode;
+  scanTargets?: { actions: Ref<HTMLDivElement>; results: Ref<HTMLDivElement> };
 }) {
   if (onEdit)
     return (
@@ -55,7 +57,17 @@ export function JobContentView({
       </p>
       {textSections.map(([key, label]) => (
         <section key={key}>
-          <h4>{label}</h4>
+          {key === "description" && scanTargets ? (
+            <div className="jp-scan">
+              <div className="jp-scan-heading">
+                <h4>{label}</h4>
+                <div ref={scanTargets.actions} />
+              </div>
+              <div ref={scanTargets.results} />
+            </div>
+          ) : (
+            (descriptionAnalysis ?? <h4>{label}</h4>)
+          )}
           {findings.length ? (
             <JobAnalyzedDescription
               value={content[key] || "Chưa bổ sung nội dung."}
@@ -64,7 +76,6 @@ export function JobContentView({
           ) : (
             <JobDescription value={content[key] || "Chưa bổ sung nội dung."} />
           )}
-          {key === "description" && descriptionAnalysis}
         </section>
       ))}
     </article>

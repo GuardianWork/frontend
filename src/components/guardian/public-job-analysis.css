@@ -6,12 +6,14 @@
   --jp-rule: var(--color-rule);
   --jp-blue: var(--color-accent);
 }
-.public-job-analysis__summary {
-  margin-bottom: 24px;
-  padding: 16px 20px;
-  border-radius: 8px;
-  background: var(--color-paper-2);
+.public-job-analysis__summary:not(:empty) {
+  margin-bottom: 16px;
   color: var(--color-ink);
+}
+.public-job-analysis__actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 .public-job-analysis__heading {
   flex-wrap: wrap;
@@ -21,10 +23,8 @@
   gap: 12px;
   margin-bottom: 8px;
 }
-.public-job-analysis__summary h3 {
+.public-job-analysis__heading h2 {
   margin: 0;
-  font-size: 16px;
-  font-weight: 600;
 }
 .public-job-analysis__summary p {
   margin: 6px 0 0;

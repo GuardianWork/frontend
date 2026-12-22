@@ -62,7 +62,10 @@ function availabilityNote(status: LegalChatCitation["availability"]) {
   }
 }
 
-export function CitationTimeline({ citation }: CitationProps) {
+export function CitationTimeline({
+  citation,
+  showLookupDate = true,
+}: CitationProps & { showLookupDate?: boolean }) {
   const hasQuote = !!citation.quote?.trim();
   const day = displayDay(citation.lookupDate);
   const start = displayDay(citation.versionValidFrom);
@@ -80,15 +83,17 @@ export function CitationTimeline({ citation }: CitationProps) {
           : null;
   return (
     <>
-      <div className="citation-dates">
-        <span>Ngày tra cứu: {day ?? "Chưa xác định"}</span>
-        {start && (
-          <span>
-            Phiên bản từ {start}
-            {end ? ` đến trước ${end}` : " · Chưa có ngày kết thúc trong dữ liệu"}
-          </span>
-        )}
-      </div>
+      {(showLookupDate || start) && (
+        <div className="citation-dates">
+          {showLookupDate && <span>Ngày tra cứu: {day ?? "Chưa xác định"}</span>}
+          {start && (
+            <span>
+              Phiên bản từ {start}
+              {end ? ` đến trước ${end}` : " · Chưa có ngày kết thúc trong dữ liệu"}
+            </span>
+          )}
+        </div>
+      )}
       {!note && hasQuote && <blockquote>{citation.quote}</blockquote>}
       <div className="citation-validity">
         {note && (
@@ -130,10 +135,17 @@ function DocumentInfo({ doc }: { doc: LaborDocument }) {
   );
 }
 
-export function LookupSummary({ document, day }: { document?: LaborDocument | null; day: string }) {
+export function LookupSummary({
+  document,
+  day,
+}: {
+  document?: LaborDocument | null;
+  day?: string;
+}) {
+  if (day === undefined && document === undefined) return null;
   return (
     <div className="legal-lookup-summary">
-      <span>Ngày tra cứu: {displayDay(day) ?? "Chưa xác định"}</span>
+      {day !== undefined && <span>Ngày tra cứu: {displayDay(day) ?? "Chưa xác định"}</span>}
       {document ? (
         <>
           <DocumentInfo doc={document} />
