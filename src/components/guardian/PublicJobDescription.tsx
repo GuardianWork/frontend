@@ -77,19 +77,7 @@ export function PublicJobDescription({
             hành.
           </p>
         )}
-        {report && (
-          <>
-            <LookupSummary day={analysis!.asOfDate} document={report.document} />
-            <p>Kết quả AI chỉ mang tính tham khảo, không xác nhận tuân thủ pháp luật.</p>
-            {report.warnings.length > 0 && (
-              <ul>
-                {report.warnings.map((warning, index) => (
-                  <li key={index}>{warning}</li>
-                ))}
-              </ul>
-            )}
-          </>
-        )}
+        {report && <LookupSummary day={analysis!.asOfDate} document={report.document} />}
       </section>
       {report?.findings.length ? (
         <JobAnalyzedDescription value={value} findings={report.findings} />

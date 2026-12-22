@@ -77,7 +77,7 @@ test("candidate reads published AI findings and citations beside the JD", async 
   await expect(result).toContainText(finding.explanation);
   await expect(result).toContainText(finding.citations[0].quote);
   await expect(result).toContainText("Chưa xác minh hiệu lực tại ngày tra cứu");
-  await expect(page.getByText(analysis.report.warnings[0], { exact: true })).toBeVisible();
+  await expect(page.getByText(analysis.report.warnings[0], { exact: true })).toHaveCount(0);
   await result.locator(":scope > summary").click();
   await expect(result.locator(".jp-inline-finding-body")).toBeHidden();
   await result.locator(":scope > summary").press("Enter");
@@ -177,7 +177,7 @@ test("zero findings remain advisory and a revoked job removes its analysis", asy
   ).toBeVisible();
   await expect(
     page.getByText("Kết quả AI chỉ mang tính tham khảo, không xác nhận tuân thủ pháp luật."),
-  ).toBeVisible();
+  ).toHaveCount(0);
   suspended = true;
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(page.locator(".public-job-analysis")).toHaveCount(0, { timeout: 15000 });
@@ -213,9 +213,11 @@ test("candidate requests analysis for the published version and sees the shared 
   await page.getByRole("button", { name: "Phân tích JD", exact: true }).click();
   expect((await request).postDataJSON()).toEqual({ expectedRevisionVersion: 1 });
   const result = page.locator(".public-job-analysis__summary");
-  await expect(result).toContainText("Dữ liệu minh họa");
+  await expect(result.locator(".legal-lookup-summary")).toBeVisible();
+  await expect(result).not.toContainText("Dữ liệu minh họa");
   await page.reload();
-  await expect(result).toContainText("Dữ liệu minh họa");
+  await expect(result.locator(".legal-lookup-summary")).toBeVisible();
+  await expect(result).not.toContainText("Dữ liệu minh họa");
 });
 
 test("candidate follows another role's analysis without starting a scan", async ({ page }) => {
