@@ -163,14 +163,15 @@ export function JobWorkspace({
   const [analysis, setAnalysis] = useState<{
     scan: ScanView | null;
     outdated: boolean;
+    historical?: boolean;
     viewedVersion?: number;
   }>({
     scan: null,
     outdated: false,
   });
   const receiveAnalysis = useCallback(
-    (scan: ScanView | null, outdated: boolean, viewedVersion?: number) =>
-      setAnalysis({ scan, outdated, viewedVersion }),
+    (scan: ScanView | null, outdated: boolean, viewedVersion?: number, historical?: boolean) =>
+      setAnalysis({ scan, outdated, viewedVersion, historical }),
     [],
   );
   const [dialogDirty, setDialogDirty] = useState(false);
@@ -575,17 +576,19 @@ export function JobWorkspace({
                       className={`jp-analysis-count${analysisCurrent && currentFindings.length ? " jp-analysis-count--findings" : ""}`}
                       role="status"
                     >
-                      {analysisCurrent
-                        ? `${currentFindings.length} phát hiện`
-                        : scanProcessing(analysis.scan)
-                          ? "Đang phân tích"
-                          : analysis.scan?.status === "FAILED"
-                            ? "Phân tích thất bại"
-                            : analysis.scan?.mode === "stub"
-                              ? "Chế độ thử nghiệm"
-                              : analysis.scan
-                                ? "Kết quả cần cập nhật"
-                                : "Chưa phân tích"}
+                      {analysis.historical && analysis.scan?.status === "COMPLETED"
+                        ? "Tra cứu quá khứ"
+                        : analysisCurrent
+                          ? `${currentFindings.length} phát hiện`
+                          : scanProcessing(analysis.scan)
+                            ? "Đang phân tích"
+                            : analysis.scan?.status === "FAILED"
+                              ? "Phân tích thất bại"
+                              : analysis.scan?.mode === "stub"
+                                ? "Chế độ thử nghiệm"
+                                : analysis.scan
+                                  ? "Kết quả cần cập nhật"
+                                  : "Chưa phân tích"}
                     </span>
                   </div>
                   <JobContentView
@@ -747,7 +750,7 @@ export function JobWorkspace({
                   ref={submitTrigger}
                   disabled={busy || !preview.submissionEligible || !previewCurrent}
                   onClick={() => {
-                    if (!analysisCurrent) setConfirmUnanalyzed(true);
+                    if (!analysisCurrent || analysis.historical) setConfirmUnanalyzed(true);
                     else sendForReview();
                   }}
                 >

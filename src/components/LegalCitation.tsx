@@ -1,17 +1,24 @@
-import { displayDay } from "@/services/citationTimeline";
+import {
+  type LaborDocument,
+  type HistoricalReference,
+  displayDay,
+} from "@/services/citationTimeline";
 import { ArrowUpRight, TriangleAlert } from "lucide-react";
 import type { LegalChatCitation } from "@/services/legalChat";
 import "./legal-citation.css";
 
 type CitationProps = { citation: LegalChatCitation };
 
+function documentNumberLabel(number: string) {
+  return number === "Không số" ? number : "Số " + number;
+}
+
 export function CitationTitle({ citation }: CitationProps) {
-  const laborCode = citation.documentNumber === "45/2019/QH14";
   return (
     <>
       {citation.label}
-      {laborCode && " · Bộ luật Lao động 2019"}
-      <span className="citation-number">Số {citation.documentNumber}</span>
+      {citation.documentTitle && " · " + citation.documentTitle}
+      <span className="citation-number">{documentNumberLabel(citation.documentNumber)}</span>
     </>
   );
 }
@@ -29,7 +36,7 @@ function CitationSource({ citation }: CitationProps) {
       href={documentUrl}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={`Xem văn bản gốc · ${label}, số ${documentNumber} (mở tab mới)`}
+      aria-label={`Xem văn bản gốc · ${label}, ${documentNumberLabel(documentNumber)} (mở tab mới)`}
     >
       Xem văn bản gốc
       <ArrowUpRight size={15} aria-hidden="true" />
@@ -94,7 +101,7 @@ export function CitationTimeline({ citation }: CitationProps) {
           <span>Trích dẫn cần được đối chiếu với văn bản gốc.</span>
         )}
         {!note && !hasQuote && <span>Chưa có nội dung trích dẫn.</span>}
-        {documentStatus && <span>Văn bản: {documentStatus}</span>}
+        {documentStatus && <span>Trạng thái trong dữ liệu nguồn: {documentStatus}</span>}
         <span className={unverified ? "citation-unverified" : undefined}>
           {unverified
             ? "Chưa xác minh hiệu lực tại ngày tra cứu"
@@ -103,5 +110,65 @@ export function CitationTimeline({ citation }: CitationProps) {
       </div>
       <CitationSource citation={citation} />
     </>
+  );
+}
+
+function DocumentInfo({ doc }: { doc: LaborDocument }) {
+  return (
+    <>
+      <strong>
+        {doc.title} · {documentNumberLabel(doc.number)}
+      </strong>
+      <span>
+        Hiệu lực văn bản từ {displayDay(doc.validFrom)}
+        {doc.validTo
+          ? ` đến trước ${displayDay(doc.validTo)}`
+          : " · Chưa có ngày kết thúc trong dữ liệu"}
+      </span>
+      {doc.effectiveStatus && <span>Trạng thái trong dữ liệu nguồn: {doc.effectiveStatus}</span>}
+    </>
+  );
+}
+
+export function LookupSummary({ document, day }: { document?: LaborDocument | null; day: string }) {
+  return (
+    <div className="legal-lookup-summary">
+      <span>Ngày tra cứu: {displayDay(day) ?? "Chưa xác định"}</span>
+      {document ? (
+        <>
+          <DocumentInfo doc={document} />
+          <span className="citation-unverified">Chưa xác minh hiệu lực từng điều khoản</span>
+        </>
+      ) : (
+        document === null && <span>Chưa xác định được văn bản tại ngày tra cứu.</span>
+      )}
+    </div>
+  );
+}
+
+export function HistoricalReferences({
+  references,
+  answer,
+}: {
+  references?: HistoricalReference[];
+  answer?: string;
+}) {
+  if (!references?.length) return null;
+  return (
+    <section className="legal-history" aria-label="Tham khảo lịch sử">
+      <strong>Tham khảo lịch sử</strong>
+      <span>Văn bản lịch sử không dùng để kết luận cho ngày tra cứu.</span>
+      {references.map((ref, i) => (
+        <div key={i} className="legal-history-entry">
+          <DocumentInfo doc={ref.document} />
+          <strong>{ref.label}</strong>
+          {answer?.includes(ref.quote) ? (
+            <span>Đoạn trích đã có trong câu trả lời.</span>
+          ) : (
+            <blockquote>{ref.quote}</blockquote>
+          )}
+        </div>
+      ))}
+    </section>
   );
 }

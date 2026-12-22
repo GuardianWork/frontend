@@ -191,3 +191,18 @@ test("stored reports preserve the original day and version metadata for each cit
     });
   }
 });
+
+test("a mismatched shared scan is neither reused nor accepted from a new request", async () => {
+  const asOfDate = "2018-06-01";
+  globalThis.fetch = async (url, init) => {
+    if (init.method === "GET")
+      assert.equal(
+        url,
+        "/api/jobs/83/revisions/91/scans/latest?expectedRevisionVersion=3&asOfDate=" + asOfDate,
+      );
+    else assert.deepEqual(JSON.parse(init.body), { expectedRevisionVersion: 3, asOfDate });
+    return Response.json({ data: scan });
+  };
+  assert.equal(await getLatestJobScan(83, 91, 3, undefined, asOfDate), null);
+  await assert.rejects(requestSharedJobScan(83, 91, 3, undefined, asOfDate), /không khớp/);
+});

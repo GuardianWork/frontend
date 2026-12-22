@@ -1,9 +1,16 @@
-import { datedCitation, isVersionReference } from "./citationTimeline.ts";
+import {
+  normalizeTimeline,
+  type TimelineFields,
+  type HistoricalReference,
+  datedCitation,
+  isVersionReference,
+} from "./citationTimeline.ts";
 import type { LegalChatCitation } from "./legalChat.ts";
 import { authenticatedRequest } from "./auth.ts";
 import { ApiError } from "./api.ts";
 
 export interface ScanFinding {
+  historicalReferences?: HistoricalReference[];
   spanText: string;
   start: number;
   end: number;
@@ -13,7 +20,7 @@ export interface ScanFinding {
   explanation: string;
   citations: LegalChatCitation[];
 }
-export interface ScanReport {
+export interface ScanReport extends TimelineFields {
   schemaVersion: "1";
   outcome: "POTENTIAL_RISKS" | "NEEDS_REVIEW" | "NO_RISKS_DETECTED" | "OUT_OF_SCOPE";
   findings: ScanFinding[];
@@ -86,12 +93,20 @@ export function isScanReport(value: unknown): value is ScanReport {
   );
 }
 export function datedScanReport(report: ScanReport, day: string): ScanReport {
+  const timeline = normalizeTimeline(report, day, report.findings.length);
   return {
     ...report,
-    findings: report.findings.map((finding) => ({
-      ...finding,
-      citations: finding.citations.map((c) => datedCitation(c, day)),
-    })),
+    ...timeline,
+    findings: report.findings.map((finding, index) => {
+      const result = {
+        ...finding,
+        citations: finding.citations.map((c) => datedCitation(c, day, timeline.document)),
+      };
+      delete result.historicalReferences;
+      const refs = timeline.historicalReferences?.filter((ref) => ref.index === index);
+      if (refs?.length) result.historicalReferences = refs;
+      return result;
+    }),
   };
 }
 
@@ -100,14 +115,18 @@ export async function requestSharedJobScan(
   revisionId: number,
   version: number,
   signal?: AbortSignal,
+  asOfDate?: string,
 ): Promise<ScanView> {
   const value = await authenticatedRequest(`/jobs/${jobId}/revisions/${revisionId}/scans`, {
     method: "POST",
-    body: JSON.stringify({ expectedRevisionVersion: version }),
+    body: JSON.stringify({ expectedRevisionVersion: version, asOfDate }),
     cache: "no-store",
     signal,
   });
-  return parseScan(value, revisionId);
+  const scan = parseScan(value, revisionId);
+  if (asOfDate && scan.asOfDate && scan.asOfDate !== asOfDate)
+    throw new ApiError("Ngày phân tích không khớp yêu cầu.");
+  return scan;
 }
 
 export async function getLatestJobScan(
@@ -115,12 +134,14 @@ export async function getLatestJobScan(
   revisionId: number,
   version: number,
   signal?: AbortSignal,
+  asOfDate?: string,
 ): Promise<ScanView | null> {
   const value = await authenticatedRequest(
-    `/jobs/${jobId}/revisions/${revisionId}/scans/latest?expectedRevisionVersion=${version}`,
+    `/jobs/${jobId}/revisions/${revisionId}/scans/latest?expectedRevisionVersion=${version}${asOfDate ? "&asOfDate=" + encodeURIComponent(asOfDate) : ""}`,
     { method: "GET", cache: "no-store", signal },
   );
-  return value === null ? null : parseScan(value, revisionId);
+  const scan = value === null ? null : parseScan(value, revisionId);
+  return asOfDate && scan && scan.asOfDate !== asOfDate ? null : scan;
 }
 
 function parseScan(value: unknown, revisionId: number): ScanView {

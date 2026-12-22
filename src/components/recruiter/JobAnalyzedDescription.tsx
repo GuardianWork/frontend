@@ -1,4 +1,4 @@
-import { CitationTimeline, CitationTitle } from "@/components/LegalCitation";
+import { HistoricalReferences, CitationTimeline, CitationTitle } from "@/components/LegalCitation";
 import type { ReactNode } from "react";
 import Markdown from "react-markdown";
 import type { Element, ElementContent, Root, RootContent, Text } from "hast";
@@ -199,6 +199,7 @@ function Passage({
                 )}
                 <p className="jp-inline-finding-explanation">{finding.explanation}</p>
 
+                {finding.citations.length > 0 && <strong>Căn cứ tại thời điểm tra cứu</strong>}
                 {finding.citations.length > 0 && (
                   <div className="jp-inline-citations">
                     {finding.citations.map((citation, ci) => (
@@ -216,6 +217,7 @@ function Passage({
                     ))}
                   </div>
                 )}
+                <HistoricalReferences references={finding.historicalReferences} />
               </div>
             </details>
           );

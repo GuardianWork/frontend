@@ -1,4 +1,10 @@
-import { datedCitation, isVersionReference, type Availability } from "./citationTimeline.ts";
+import {
+  normalizeTimeline,
+  type TimelineFields,
+  datedCitation,
+  isVersionReference,
+  type Availability,
+} from "./citationTimeline.ts";
 import { authenticatedRequest } from "./auth.ts";
 import { ApiError } from "./api.ts";
 export interface LegalChatCitation {
@@ -11,13 +17,14 @@ export interface LegalChatCitation {
   versionValidFrom?: string | null;
   versionValidTo?: string | null;
   availability?: Availability;
+  documentTitle?: string;
   lookupDate?: string;
   quote?: string | null;
   quoteGrounded?: boolean | null;
   effectiveStatus?: string | null;
   applicability: "VERIFIED" | "UNVERIFIED";
 }
-export interface LegalChatReport {
+export interface LegalChatReport extends TimelineFields {
   schemaVersion: "1";
   mode: "crawler";
   profile: string;
@@ -32,10 +39,11 @@ export interface LegalChatReport {
 export async function askLegalQuestion(
   question: string,
   signal?: AbortSignal,
+  asOfDate?: string,
 ): Promise<LegalChatReport> {
   const report = (await authenticatedRequest("/candidates/me/legal-chat", {
     method: "POST",
-    body: JSON.stringify({ question }),
+    body: JSON.stringify({ question, asOfDate }),
     cache: "no-store",
     signal: signal
       ? AbortSignal.any([signal, AbortSignal.timeout(670000)])
@@ -43,6 +51,7 @@ export async function askLegalQuestion(
   })) as LegalChatReport;
   if (
     !report ||
+    (asOfDate !== undefined && report.asOfDate !== asOfDate) ||
     report.schemaVersion !== "1" ||
     report.mode !== "crawler" ||
     ![report.profile, report.legalSnapshot, report.asOfDate, report.model, report.answer].every(
@@ -71,5 +80,10 @@ export async function askLegalQuestion(
   ) {
     throw new ApiError("Phản hồi trợ lý pháp lý không hợp lệ. Vui lòng thử lại.");
   }
-  return { ...report, citations: report.citations.map((c) => datedCitation(c, report.asOfDate)) };
+  const timeline = normalizeTimeline(report, report.asOfDate);
+  return {
+    ...report,
+    ...timeline,
+    citations: report.citations.map((c) => datedCitation(c, report.asOfDate, timeline.document)),
+  };
 }

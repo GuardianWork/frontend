@@ -436,4 +436,12 @@
     min-height: 36px;
     padding: 7px 12px;
   }
+  .jp-job-detail
+    .jp-workspace-main:has(> .jp-detail-scan-slot:not([hidden]) > .jp-scan--compact)
+    > .jp-tabs
+    button {
+    padding-inline: 6px;
+    font-size: 13px;
+    gap: 4px;
+  }
 }

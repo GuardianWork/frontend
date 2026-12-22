@@ -1,3 +1,4 @@
+import { laws, historical } from "../fixtures/legalTimeline";
 import { test, expect, login } from "./fixtures";
 
 const finding = {
@@ -249,4 +250,55 @@ test("candidate follows another role's analysis without starting a scan", async 
   });
   await expect(page.locator(".jp-inline-mark")).toHaveText(finding.spanText);
   expect(posts).toBe(0);
+});
+
+test("timeline candidate JD links history by original index and drops out-of-range references", async ({
+  page,
+}) => {
+  await login(page, "candidate_demo");
+  const day = "2018-06-01";
+  await page.route("**/api/jobs/42", (route) =>
+    route.fulfill({ json: { data: { ...detail, revisionId: 91, revisionVersion: 3 } } }),
+  );
+  await page.route("**/revisions/91/scans/latest?*", (route) =>
+    route.fulfill({ json: { data: null } }),
+  );
+  await page.route("**/revisions/91/scans", (route) => {
+    expect(route.request().postDataJSON()).toEqual({ expectedRevisionVersion: 3, asOfDate: day });
+    return route.fulfill({
+      json: {
+        data: {
+          ...analysis,
+          status: "COMPLETED",
+          revisionId: 91,
+          revisionVersion: 3,
+          asOfDate: day,
+          report: {
+            ...analysis.report,
+            document: laws[1],
+            findings: [
+              { ...finding, spanText: "Làm việc tại văn phòng.", citations: [] },
+              { ...finding, citations: [] },
+            ],
+            historicalReferences: [
+              { ...historical, index: 1 },
+              { ...historical, index: 2, quote: "Sai chỉ số" },
+            ],
+          },
+        },
+      },
+    });
+  });
+  await page.goto("/can/jobs?job=42");
+  await page.getByLabel("Ngày tra cứu").fill(day);
+  await page.getByRole("button", { name: "Phân tích JD", exact: true }).click();
+  await expect(page.locator(".legal-lookup-summary")).toContainText(laws[1].title);
+  await page.locator(".public-job-analysis__report summary").first().click();
+  const results = page.locator(".jp-scan-finding");
+  await expect(results).toHaveCount(2);
+  await expect(results.first().locator(".legal-history")).toHaveCount(0);
+  await expect(results.last()).toContainText("Cần kiểm tra thêm");
+  await expect(results.last()).toContainText(historical.quote);
+  await expect(page.locator(".jp-inline-finding").first()).toContainText(historical.quote);
+  await expect(page.getByText("Sai chỉ số")).toHaveCount(0);
 });

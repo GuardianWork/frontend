@@ -113,3 +113,12 @@ test("GW-152 keeps document and article metadata for references without a quotat
   assert.deepEqual(result.citations, [{ ...reference, lookupDate: report.asOfDate }]);
   assert.deepEqual(result.warnings, report.warnings);
 });
+
+test("a historical question cannot use a response for another day", async () => {
+  const asOfDate = "2018-06-01";
+  globalThis.fetch = async (url, init) => {
+    assert.deepEqual(JSON.parse(init.body), { question: "Thử việc?", asOfDate });
+    return Response.json({ data: report });
+  };
+  await assert.rejects(askLegalQuestion("Thử việc?", undefined, asOfDate), /không hợp lệ/);
+});
