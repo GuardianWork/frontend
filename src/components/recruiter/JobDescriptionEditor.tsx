@@ -366,7 +366,7 @@ export function JobDescriptionEditor({
                 {{ low: "Thấp", medium: "Trung bình", high: "Cao" }[findings[popup.index].severity]}
               </span>
             </div>
-            <ScanFindingEvidence finding={findings[popup.index]} showExcerpt={false} />
+            <ScanFindingEvidence finding={findings[popup.index]} />
           </div>,
           document.body,
         )}

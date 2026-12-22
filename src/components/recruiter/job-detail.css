@@ -254,8 +254,7 @@
   margin-bottom: 8px;
 }
 .jp-inline-finding {
-  border-radius: 8px;
-  background: var(--jp-ground);
+  border-top: 1px solid var(--jp-rule);
 }
 .jp-inline-finding > summary {
   display: flex;
@@ -345,9 +344,8 @@
 }
 .jp-inline-citation-body blockquote {
   margin: 0;
-  padding: 10px 12px;
-  background: var(--jp-ground);
-  border-radius: 4px;
+  padding: 4px 12px;
+  border-left: 2px solid var(--jp-rule);
   color: var(--jp-ink);
   font-size: 14px;
   line-height: 1.65;
@@ -387,61 +385,25 @@
   .jp-job-detail .jp-workspace-grid {
     grid-template-columns: minmax(0, 1fr) 290px;
   }
-  .jp-job-detail .jp-scan--compact {
-    margin-top: 16px;
-    padding: 16px 0;
+  .jp-job-detail .jp-content-view .jp-scan {
+    padding: 0;
+    margin: 0 0 16px;
     border: 0;
-    border-bottom: 1px solid var(--jp-rule);
-    border-radius: 0;
   }
-  .jp-job-detail .jp-scan--compact .jp-scan-heading {
+  .jp-job-detail .jp-scan .jp-scan-heading {
     flex-direction: row;
     align-items: center;
-    justify-content: flex-end;
+    flex-wrap: wrap;
   }
-  .jp-job-detail .jp-scan--compact .jp-scan-heading .jp-button {
+  .jp-job-detail .jp-scan-heading h4 {
+    margin: 0;
+  }
+  .jp-job-detail .jp-scan .jp-scan-heading .jp-button {
     width: auto;
-  }
-}
-
-@media (min-width: 1101px) {
-  .jp-job-detail .jp-workspace-main:has(> .jp-detail-scan-slot:not([hidden]) > .jp-scan--compact) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: 16px;
-  }
-  .jp-job-detail
-    .jp-workspace-main:has(> .jp-detail-scan-slot:not([hidden]) > .jp-scan--compact)
-    > .jp-tabs {
-    grid-column: 1;
-    grid-row: 1;
-  }
-  .jp-job-detail .jp-detail-scan-slot:not([hidden]):has(> .jp-scan--compact),
-  .jp-job-detail .jp-detail-scan-slot:not([hidden]) > .jp-scan--compact {
-    display: contents;
-  }
-  .jp-job-detail .jp-detail-scan-slot > .jp-scan--compact > .jp-scan-heading {
-    grid-column: 2;
-    grid-row: 1;
-    align-self: stretch;
-    border-bottom: 0;
-  }
-  .jp-job-detail .jp-detail-scan-slot > .jp-scan--compact > :not(.jp-scan-heading),
-  .jp-job-detail
-    .jp-workspace-main:has(> .jp-detail-scan-slot:not([hidden]) > .jp-scan--compact)
-    > :not(.jp-tabs):not(.jp-detail-scan-slot) {
-    grid-column: 1 / -1;
-  }
-  .jp-job-detail .jp-detail-scan-slot > .jp-scan--compact .jp-button {
     min-height: 36px;
     padding: 7px 12px;
   }
-  .jp-job-detail
-    .jp-workspace-main:has(> .jp-detail-scan-slot:not([hidden]) > .jp-scan--compact)
-    > .jp-tabs
-    button {
-    padding-inline: 6px;
-    font-size: 13px;
-    gap: 4px;
+  .jp-job-detail .jp-scan-result {
+    margin-bottom: 20px;
   }
 }

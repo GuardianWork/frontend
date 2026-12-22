@@ -35,9 +35,7 @@ test("job detail reviews its own revision and clears previous local findings aft
   const panel = page.locator("#staff-preliminary-review");
   await panel.locator(":scope > summary").click();
   await expect(page.locator(".staff-job-object-heading")).toContainText("Phiên bản 2");
-  await expect(page.locator(".staff-known-scan")).toContainText(
-    "Phiên bản này chưa có kết quả phân tích AI.",
-  );
+  await expect(page.getByRole("button", { name: "Phân tích JD", exact: true })).toBeVisible();
   await expect(panel.locator("blockquote")).toHaveCount(2);
   await expect(panel.locator("blockquote").first()).toContainText("2.000.000");
   await expect(page.locator(".staff-review-conditions")).toContainText("Không bị đình chỉ");
@@ -65,10 +63,10 @@ test("job detail reviews its own revision and clears previous local findings aft
 
 test("staff automatically reads the viewed revision analysis without changing approval eligibility", async ({
   page,
-}) => {
+}, info) => {
   await staffJobApi(page);
   const requests: string[] = [];
-  await page.route("**/api/staff/job-revisions/91/scans/*", (route) => {
+  await page.route("**/api/jobs/83/revisions/91/scans/latest?*", (route) => {
     requests.push(route.request().url());
     expect(route.request().headers().authorization).toMatch(/^Bearer /);
     return route.fulfill({
@@ -106,28 +104,27 @@ test("staff automatically reads the viewed revision analysis without changing ap
   await page.goto(`${origin}/staff/jobs`);
   await page.getByRole("link", { name: "Xem chi tiết Chuyên viên kế toán", exact: true }).click();
   await expect.poll(() => requests.length).toBe(1);
-  await expect(page.locator(".staff-known-scan > .jp-warning")).toBeVisible();
-  await page.locator(".staff-ai-report > summary").click();
+  await page.getByRole("button", { name: "Xem kết quả" }).click();
   await expect(page.getByText("Ngoài phạm vi hỗ trợ", { exact: true })).toBeVisible();
-  await expect(page.locator(".staff-known-scan > .jp-warning")).toBeVisible();
+  await expect(page.locator(".staff-known-scan .jp-warning")).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Phê duyệt phiên bản", exact: true }),
   ).toBeEnabled();
-  await page.getByText("Xem bản nội dung đã phân tích", { exact: true }).click();
+  await expect(page.locator(".jp-scan-snapshot")).toHaveCount(0);
   await page.locator(".staff-known-scan").evaluate((element) => {
     element.scrollIntoView({ block: "start" });
     const main = element.closest("main");
     if (main) main.scrollTop -= 24;
   });
   await page.screenshot({
-    path: ".impeccable/review/staff-known-scan-panel-desktop.png",
+    path: info.outputPath("staff-known-scan-panel-desktop.png"),
     fullPage: true,
   });
   await page.locator("main").evaluate((element) => {
     element.scrollTop = 0;
   });
   await page.screenshot({
-    path: ".impeccable/review/staff-known-scan-desktop.png",
+    path: info.outputPath("staff-known-scan-desktop.png"),
     fullPage: true,
   });
 });

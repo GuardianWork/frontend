@@ -875,15 +875,22 @@ test("recruiter follows another user's analysis without requesting a scan", asyn
   await login(page, "owner_demo", true);
   await page.goto("/rec/jobs?jobId=83");
   await expect(page.getByRole("button", { name: "Kiểm tra nội dung với AI" })).toBeEnabled();
-  await expect(page.locator(".jp-scan-status")).toContainText("Đang phân tích", { timeout: 15000 });
-  await expect(page.locator(".jp-content-view mark")).toHaveText("Chỉ tuyển nam");
-  await expect(page.locator(".jp-scan-note")).toBeVisible();
+  await expect(page.locator(".jp-analysis-count")).toContainText("Đang phân tích", {
+    timeout: 15000,
+  });
+  await expect(page.getByRole("button", { name: "Xem kết quả" })).toBeVisible();
+  await expect(page.locator(".jp-content-view mark, .jp-inline-finding")).toHaveCount(0);
+  await expect(page.locator(".jp-scan-toggle")).toBeVisible();
   await page.screenshot({ path: info.outputPath("shared-report-desktop.png") });
   await page.reload();
-  await expect(page.locator(".jp-content-view mark")).toHaveText("Chỉ tuyển nam");
+  await expect(page.getByRole("button", { name: "Xem kết quả" })).toBeVisible();
+  await expect(page.locator(".jp-content-view mark, .jp-inline-finding")).toHaveCount(0);
   await page.getByRole("button", { name: "Xem kết quả" }).press("Enter");
   await expect(page.locator(".jp-scan-finding")).toBeVisible();
+  await expect(page.locator(".jp-content-view mark")).toHaveText("Chỉ tuyển nam");
   await page.getByRole("button", { name: "Ẩn kết quả" }).click();
+  await expect(page.locator(".jp-content-view mark, .jp-inline-finding")).toHaveCount(0);
+  await expect(page.locator(".jp-analysis-count")).toBeHidden();
   expect(requests).toBe(0);
   await page.route("**/api/jobs/83/revisions/91/scans", (route) => {
     expect(route.request().method()).toBe("POST");
@@ -914,27 +921,42 @@ test("current JD shows inline AI results without a right-side analysis panel", a
   await page.screenshot({ path: testInfo.outputPath("jd-analysis.png") });
   const button = page.getByRole("button", { name: "Kiểm tra nội dung với AI", exact: true });
   await expect(button).toBeInViewport();
-  const tab = (await page
-    .getByRole("button", { name: "Bản mới nhất", exact: true })
-    .boundingBox())!;
-  const action = (await button.boundingBox())!;
-  expect(Math.abs(tab.y + tab.height / 2 - action.y - action.height / 2)).toBeLessThan(2);
-  expect(action.x).toBeGreaterThan(tab.x + tab.width);
+  async function checkActions() {
+    const title = (await page
+      .getByRole("heading", { name: "Mô tả công việc", exact: true })
+      .boundingBox())!;
+    for (const action of await page.locator(".jp-scan-actions button").all()) {
+      const box = (await action.boundingBox())!;
+      expect(Math.abs(title.y + title.height / 2 - box.y - box.height / 2)).toBeLessThan(2);
+      expect(box.x).toBeGreaterThan(title.x + title.width);
+    }
+  }
+  await checkActions();
+  await expect(page.getByLabel("Ngày tra cứu")).toHaveCount(0);
   await expect(page.locator(".jp-workspace-main .jp-scan")).toHaveCount(1);
   await expect(page.locator(".jp-workspace-side .jp-scan")).toHaveCount(0);
   await expect(page.locator(".jp-scan h3, .jp-scan-revision, .jp-scan-hint")).toHaveCount(0);
   await button.click();
-  await expect(page.locator(".jp-analysis-count")).toHaveText("1 phát hiện");
+  await expect(page.getByRole("button", { name: "Xem kết quả" })).toBeVisible();
+  await expect(page.locator(".jp-analysis-count")).toBeHidden();
+  await expect(page.locator(".jp-content-view mark, .jp-inline-finding")).toHaveCount(0);
   await expect(page.locator(".jp-content-view")).toBeInViewport();
-  await expect(page.locator(".jp-inline-finding")).toBeInViewport();
+  await checkActions();
+  await page.screenshot({ path: testInfo.outputPath("jd-default.png") });
+  await page.getByRole("button", { name: "Xem kết quả" }).click();
   await expect(page.locator(".jp-analysis-count")).toHaveText("1 phát hiện");
+  await checkActions();
+  await expect(page.locator(".jp-scan-finding > blockquote")).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("jd-results.png") });
+  await page.locator(".jp-inline-finding").scrollIntoViewIfNeeded();
+  await expect(page.locator(".jp-inline-finding")).toBeInViewport();
   await expect(page.locator(".jp-content-view mark")).toHaveText("Chỉ tuyển nam");
   const inline = page.locator(".jp-inline-finding");
   await expect(inline.getByRole("link", { name: /Xem văn bản gốc/ })).toHaveAttribute(
     "href",
     "https://vbpl.vn/van-ban/chi-tiet/139264",
   );
-  await expect(inline).toContainText("Ngày tra cứu: 12/11/2026");
+  await expect(inline).not.toContainText("Ngày tra cứu:");
   await expect(inline).toContainText("Phiên bản từ 01/01/2026");
   const highlight = (await page.locator(".jp-content-view mark").boundingBox())!;
   const expand = (await inline.boundingBox())!;
@@ -988,6 +1010,7 @@ test("inline results expand independently above each highlighted paragraph", asy
   await login(page, "owner_demo", true);
   await page.goto("/rec/jobs?jobId=83");
   await page.getByRole("button", { name: "Kiểm tra nội dung với AI", exact: true }).click();
+  await page.getByRole("button", { name: "Xem kết quả" }).click();
   await expect(page.locator(".jp-analysis-count")).toHaveText("2 phát hiện");
   const passages = page.locator(".jp-inline-passage");
   await expect(passages).toHaveCount(2);
@@ -1042,6 +1065,7 @@ test("each finding in one paragraph is preceded immediately by its own result an
   await login(page, "owner_demo", true);
   await page.goto("/rec/jobs?jobId=83");
   await page.getByRole("button", { name: "Kiểm tra nội dung với AI", exact: true }).click();
+  await page.getByRole("button", { name: "Xem kết quả" }).click();
   await expect(page.locator(".jp-analysis-count")).toHaveText("2 phát hiện");
   const passages = page.locator(".jp-inline-passage");
   await expect(passages).toHaveCount(2);
@@ -1079,6 +1103,7 @@ test("inline AI annotations preserve emphasis and keep legacy HTML literal", asy
   await login(page, "owner_demo", true);
   await page.goto("/rec/jobs?jobId=83");
   await page.getByRole("button", { name: "Kiểm tra nội dung với AI", exact: true }).click();
+  await page.getByRole("button", { name: "Xem kết quả" }).click();
   await expect(page.locator(".jp-analysis-count")).toHaveText("1 phát hiện");
   expect((await page.locator(".jp-content-view mark").allTextContents()).join("")).toBe(
     "Chỉ tuyển nam",
@@ -1097,6 +1122,7 @@ test("inline AI annotations preserve emphasis and keep legacy HTML literal", asy
   );
   await page.getByRole("button", { name: "Tải dữ liệu mới", exact: true }).click();
   await page.getByRole("button", { name: "Kiểm tra nội dung với AI", exact: true }).click();
+  await page.getByRole("button", { name: "Xem kết quả" }).click();
   await expect(page.locator(".jp-content-view mark")).toHaveText("Chỉ tuyển nam");
   await expect(page.locator(".jp-content-view")).toContainText("<img src=x onerror=alert(1)>");
   await expect(page.locator(".jp-content-view img")).toHaveCount(0);
@@ -1119,12 +1145,12 @@ test("revision analysis polls with POST, shows findings without report notes or 
   await page.goto("/rec/jobs?jobId=83");
   expect(calls).toEqual([]);
   await page.getByRole("button", { name: "Kiểm tra nội dung với AI", exact: true }).click();
-  await expect(page.locator(".jp-scan-status")).toContainText("Đang chờ phân tích");
-  await expect(page.locator(".jp-scan-full-report")).toBeVisible({ timeout: 10000 });
+  await expect(page.locator(".jp-analysis-count")).toContainText("Đang phân tích");
+  await expect(page.locator(".jp-scan-toggle")).toBeVisible({ timeout: 10000 });
   await page.locator(".jp-scan-toggle").press("Enter");
-  await expect(page.locator(".jp-scan-result")).toContainText("Chỉ tuyển nam");
+  await expect(page.locator(".jp-scan-result")).toContainText("Yêu cầu về giới tính");
   await page.locator(".jp-scan-citation > summary").press("Enter");
-  await expect(page.locator(".jp-scan-citation")).toContainText("Ngày tra cứu: 12/11/2026");
+  await expect(page.locator(".jp-scan-citation")).not.toContainText("Ngày tra cứu:");
   await expect(page.locator(".jp-scan-citation a")).toHaveAttribute(
     "href",
     "https://vbpl.vn/van-ban/chi-tiet/139264",
@@ -1151,7 +1177,7 @@ for (const status of [400, 403, 404, 503]) {
     await login(page, "owner_demo", true);
     await page.goto("/rec/jobs?jobId=83");
     await page.getByRole("button", { name: "Kiểm tra nội dung với AI", exact: true }).click();
-    await expect(page.locator(".jp-scan [role=alert]")).toBeVisible();
+    await expect(page.locator(".jp-analysis-count[role=alert]")).toBeVisible();
     await expect(page.locator(".jp-content-view")).toBeVisible();
     await page.waitForTimeout(2200);
     expect(requests).toBe(1);
@@ -1180,16 +1206,14 @@ test("409 discards analysis and reloads JD without automatically requesting a ne
     }),
   );
   await page.getByRole("button", { name: "Kiểm tra nội dung với AI", exact: true }).click();
-  await expect(page.locator(".jp-scan-full-report")).toHaveCount(0);
+  await expect(page.locator(".jp-scan-toggle")).toHaveCount(0);
   await page.waitForTimeout(2200);
   expect(requests).toBe(1);
   await page.getByRole("button", { name: "Kiểm tra nội dung với AI", exact: true }).click();
-  await expect(page.locator(".jp-scan-full-report")).toBeVisible();
+  await expect(page.locator(".jp-scan-toggle")).toBeVisible();
 });
 
-test("failed scans stop polling and report that the same version cannot start a fresh attempt", async ({
-  page,
-}) => {
+test("failed scans stop polling and show a single failure status", async ({ page }, info) => {
   await mockJobs(page);
   let requests = 0;
   await page.route("**/api/jobs/83/revisions/91/scans", (route) => {
@@ -1199,8 +1223,10 @@ test("failed scans stop polling and report that the same version cannot start a 
   await login(page, "owner_demo", true);
   await page.goto("/rec/jobs?jobId=83");
   await page.getByRole("button", { name: "Kiểm tra nội dung với AI", exact: true }).click();
-  await expect(page.locator(".jp-scan-status")).toContainText("Không thể hoàn tất");
-  await expect(page.locator(".jp-scan-result")).toContainText("Yêu cầu lại cùng phiên bản");
+  await expect(page.locator(".jp-analysis-count")).toHaveText("Phân tích thất bại");
+  await expect(page.getByText("Phân tích thất bại", { exact: true })).toHaveCount(1);
+  await expect(page.locator(".jp-scan-result, .jp-scan-status")).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("jd-failed.png") });
   await page.waitForTimeout(2200);
   expect(requests).toBe(1);
   await page.getByRole("button", { name: "Kiểm tra trạng thái phân tích", exact: true }).click();
@@ -1215,8 +1241,9 @@ test("stub and outdated results remain labeled and never annotate current JD", a
   await login(page, "owner_demo", true);
   await page.goto("/rec/jobs?jobId=83");
   await page.getByRole("button", { name: "Kiểm tra nội dung với AI", exact: true }).click();
-  await expect(page.locator(".jp-scan-note")).toContainText("Stub: chưa phân tích AI");
-  await expect(page.locator(".jp-scan-note")).toContainText("Kết quả cần cập nhật");
+  await expect(page.locator(".jp-analysis-count")).toHaveText("Chế độ thử nghiệm");
+  await page.locator(".jp-scan-toggle").click();
+  await expect(page.locator(".jp-scan-result")).toContainText("Kết quả thuộc phiên bản");
   await expect(page.locator(".jp-content-view mark")).toHaveCount(0);
 });
 
@@ -1259,7 +1286,7 @@ test("a late response cannot restore analysis after another revision is loaded",
   ).toBeVisible();
   release();
   await expect(page.locator(".jp-scan-result")).toHaveCount(0);
-  await expect(page.locator(".jp-scan-full-report")).toHaveCount(0);
+  await expect(page.locator(".jp-scan-toggle")).toHaveCount(0);
 });
 
 test("leaving the JD cancels queued analysis polling", async ({ page }) => {
@@ -1272,7 +1299,7 @@ test("leaving the JD cancels queued analysis polling", async ({ page }) => {
   await login(page, "owner_demo", true);
   await page.goto("/rec/jobs?jobId=83");
   await page.getByRole("button", { name: "Kiểm tra nội dung với AI", exact: true }).click();
-  await expect(page.locator(".jp-scan-status")).toContainText("Đang phân tích");
+  await expect(page.locator(".jp-analysis-count")).toContainText("Đang phân tích");
   await page.getByRole("button", { name: "Quay lại danh sách", exact: true }).click();
   const stoppedAt = requests;
   await page.waitForTimeout(2400);
@@ -1324,17 +1351,18 @@ test("guided description keeps analysis beside the title and feedback inside the
   expect(requests).toBe(0);
   mock.clearConflict();
   await action.press("Enter");
-  await expect(field.getByRole("status")).toContainText("Không thể hoàn tất phân tích");
+  await expect(field.getByRole("status")).toContainText("Phân tích thất bại");
   expect(mock.writes).toHaveLength(3);
-  await expect(page.getByText(/Không thể hoàn tất phân tích/)).toHaveCount(1);
+  await expect(page.getByText(/Phân tích thất bại/)).toHaveCount(1);
   await expect(page.locator(".jp-scan")).toHaveCount(0);
   const title = (await row.locator("h3").boundingBox())!;
   const button = (await action.boundingBox())!;
   expect(Math.abs(title.y + title.height / 2 - button.y - button.height / 2)).toBeLessThan(2);
   await page.screenshot({ path: info.outputPath("guided-analysis.png") });
   await action.click();
+  await page.getByRole("button", { name: "Xem kết quả" }).click();
   await expect(field.locator(".jp-editor-mark")).toHaveText("Chỉ tuyển nam");
-  await expect(field.getByRole("status")).toContainText("1 phát hiện");
+  await expect(field.locator(".jp-editor-analysis-status")).toContainText("1 phát hiện");
   await next.click();
   await expect(page.locator(".jp-scan, .jp-editor-analysis-slot")).toHaveCount(0);
   expect(requests).toBe(2);
@@ -1359,6 +1387,7 @@ test("saved editor analysis starts only on request and exposes its complete repo
   expect(requests).toBe(0);
   await page.getByRole("button", { name: "Kiểm tra nội dung với AI", exact: true }).click();
   await expect(page.locator(".jp-editor-analysis-slot .jp-scan-full-report")).toBeVisible();
+  await page.getByRole("button", { name: "Xem kết quả" }).click();
   const mark = page.locator(".jp-editor-mark");
   await mark.evaluate((node) => node.scrollIntoView({ block: "center" }));
   await mark.hover();
@@ -1366,8 +1395,7 @@ test("saved editor analysis starts only on request and exposes its complete repo
   await expect(popup).toBeVisible();
   const box = (await popup.boundingBox())!;
   expect(box.y + box.height).toBeLessThanOrEqual((await mark.boundingBox())!.y);
-  await page.locator(".jp-editor-analysis-slot .jp-scan-toggle").press("Enter");
-  await expect(page.locator(".jp-scan-result")).toContainText("Chỉ tuyển nam");
+  await expect(page.locator(".jp-scan-result")).toContainText("Yêu cầu về giới tính");
   await expect(page.locator(".jp-scan-disclosure, .jp-scan-warnings")).toHaveCount(0);
   await expect(page.locator(".jp-scan-result")).not.toContainText(
     "Cần đối chiếu hoàn cảnh tuyển dụng thực tế.",
@@ -1381,22 +1409,30 @@ test("saved editor analysis starts only on request and exposes its complete repo
   expect(requests).toBe(1);
 });
 
-test("seeded recruiter JD opens with two cited findings and supports reruns", async ({ page }) => {
+test("seeded recruiter JD reveals findings on request and hides them after reruns", async ({
+  page,
+}) => {
   await login(page, "jd_demo", true);
   await page.goto("/rec/jobs");
   await page.getByText("Nhân viên bảo vệ · JD mẫu", { exact: true }).first().click();
+  const toggle = page.getByRole("button", { name: "Xem kết quả" });
+  await expect(toggle).toBeVisible();
+  await expect(page.locator(".jp-analysis-count")).toBeHidden();
+  await expect(page.locator(".jp-content-view mark, .jp-inline-finding")).toHaveCount(0);
+  await toggle.click();
   await expect(page.locator(".jp-inline-passage")).toHaveCount(2);
   await expect(page.locator(".jp-inline-citation blockquote")).toHaveCount(2);
-  await page.getByRole("button", { name: "Xem kết quả" }).click();
   await expect(page.locator(".jp-scan-finding")).toHaveCount(2);
   const response = page.waitForResponse(
     (r) => r.url().endsWith("/9119/scans") && r.request().method() === "POST",
   );
   await page.getByRole("button", { name: "Phân tích lại" }).click();
   expect((await response).status()).toBe(200);
-  await expect(page.locator(".jp-inline-mark")).toHaveCount(2);
+  await expect(toggle).toBeVisible();
+  await expect(page.locator(".jp-content-view mark, .jp-inline-finding")).toHaveCount(0);
   await page.reload();
-  await expect(page.locator(".jp-inline-mark")).toHaveCount(2);
+  await expect(toggle).toBeVisible();
+  await expect(page.locator(".jp-content-view mark, .jp-inline-finding")).toHaveCount(0);
 });
 
 for (const analyzed of [false, true]) {
@@ -1417,7 +1453,7 @@ for (const analyzed of [false, true]) {
     await page.getByRole("button", { name: "Lưu và xem trước" }).click();
     if (analyzed) {
       // Saving changes the fixture version but not its content.
-      await expect(page.locator(".jp-scan-note")).toBeVisible();
+      await expect(page.locator(".jp-scan-toggle")).toBeVisible();
     }
     await page.getByRole("button", { name: "Xác nhận gửi duyệt" }).click();
     if (!analyzed) {
@@ -1454,41 +1490,39 @@ test("published analysis stays separate from the recruiter's newer draft", async
   await page.goto("/rec/jobs?jobId=83");
   await expect(page.locator(".jp-content-view")).toContainText(completeContent.description!);
   await page.getByRole("button", { name: "Bản đã duyệt", exact: true }).click();
-  await expect(page.locator(".jp-content-view mark")).toHaveText("Chỉ tuyển nam");
+  await expect(page.getByRole("button", { name: "Xem kết quả" })).toBeVisible();
+  await expect(page.locator(".jp-content-view mark, .jp-inline-finding")).toHaveCount(0);
   await page.getByRole("button", { name: "Xem kết quả" }).click();
-  await expect(page.locator(".jp-scan-result")).toContainText("Chỉ tuyển nam");
+  await expect(page.locator(".jp-content-view mark")).toHaveText("Chỉ tuyển nam");
+  await expect(page.locator(".jp-scan-result")).toContainText("Yêu cầu về giới tính");
 });
 
-test("timeline employer loads historical scans by day and shows an empty review without report notes", async ({
+test("employer loads the default report without a lookup date or report notes", async ({
   page,
 }) => {
   await mockJobs(page, [makeJob(completeContent)]);
   await page.route("**/revisions/91/scans/latest?*", (route) => {
-    const day = new URL(route.request().url()).searchParams.get("asOfDate");
+    expect(new URL(route.request().url()).searchParams.has("asOfDate")).toBe(false);
     return route.fulfill({
       json: {
-        data: day
-          ? {
-              ...scanFixture(),
-              asOfDate: day,
-              outdated: true,
-              report: {
-                schemaVersion: "1",
-                document: null,
-                outcome: "NEEDS_REVIEW",
-                findings: [],
-                warnings: ["Không có văn bản phù hợp."],
-              },
-            }
-          : null,
+        data: {
+          ...scanFixture(),
+          report: {
+            schemaVersion: "1",
+            document: null,
+            outcome: "NEEDS_REVIEW",
+            findings: [],
+            warnings: ["Không có văn bản phù hợp."],
+          },
+        },
       },
     });
   });
   await login(page, "owner_demo", true);
   await page.goto("/rec/jobs?jobId=83");
-  await page.getByLabel("Ngày tra cứu").fill("1994-12-31");
   await page.getByRole("button", { name: "Xem kết quả" }).click();
-  await expect(page.locator(".jp-scan-result")).toContainText("31/12/1994");
+  await expect(page.getByLabel("Ngày tra cứu")).toHaveCount(0);
+  await expect(page.locator(".jp-scan-result")).not.toContainText("Ngày tra cứu:");
   await expect(page.locator(".jp-scan-result")).toContainText(
     "Chưa xác định được văn bản tại ngày tra cứu.",
   );
@@ -1496,7 +1530,7 @@ test("timeline employer loads historical scans by day and shows an empty review 
   await expect(page.locator(".jp-scan-finding")).toHaveCount(0);
 });
 
-test("timeline employer requests the same JD under all three laws", async ({ page }) => {
+test("employer renders the document returned by each default scan", async ({ page }) => {
   await mockJobs(page, [makeJob(completeContent)]);
   await login(page, "owner_demo", true);
   await page.goto("/rec/jobs?jobId=83");
@@ -1507,7 +1541,6 @@ test("timeline employer requests the same JD under all three laws", async ({ pag
       (route) => {
         expect(route.request().postDataJSON()).toEqual({
           expectedRevisionVersion: 3,
-          asOfDate: day,
         });
         const scan = scanFixture();
         const finding = scan.report!.findings[0];
@@ -1540,8 +1573,12 @@ test("timeline employer requests the same JD under all three laws", async ({ pag
       },
       { times: 1 },
     );
-    await page.getByLabel("Ngày tra cứu").fill(day);
-    await page.getByRole("button", { name: "Kiểm tra nội dung với AI", exact: true }).click();
+    await page
+      .getByRole("button", {
+        name: index ? "Phân tích lại" : "Kiểm tra nội dung với AI",
+        exact: true,
+      })
+      .click();
     await page.getByRole("button", { name: "Xem kết quả", exact: true }).click();
     await expect(page.locator(".jp-scan-result")).toContainText(doc.title);
     await expect(page.locator(".jp-scan-citation summary")).toContainText(doc.number);

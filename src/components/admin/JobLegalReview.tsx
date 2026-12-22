@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useJobScan } from "@/hooks/useJobScan";
 import { scanProcessing, type ScanView } from "@/services/jobScans";
 import { ScanResult } from "@/components/recruiter/JobScanPanel";
@@ -95,29 +95,56 @@ function RevisionScan({
   onScan?: (scan: ScanView | null) => void;
   onConflict: () => Promise<unknown>;
 }) {
-  const { scan, error, requesting, start } = useJobScan(
+  const { scan, error, requesting, start, rerun } = useJobScan(
     jobId,
     revisionId,
     revisionVersion,
     onConflict,
   );
   const busy = requesting || scanProcessing(scan);
+  const [opened, setOpened] = useState<ScanView | null>(null);
+  const completed = scan?.status === "COMPLETED";
+  const expanded = completed && opened === scan;
   useEffect(() => {
-    onScan?.(scan);
-  }, [scan, onScan]);
+    onScan?.(expanded ? scan : null);
+  }, [scan, expanded, onScan]);
   return (
     <div className="jp-page staff-known-scan">
-      <h3 id="job-legal-review-title" className="sr-only" tabIndex={-1}>
-        Phân tích AI
-      </h3>
+      <div className="jp-scan-heading">
+        <h4 id="job-legal-review-title" tabIndex={-1}>
+          Mô tả công việc
+        </h4>
+        <div className="jp-scan-actions">
+          {completed && (
+            <button
+              type="button"
+              className="jp-button jp-scan-toggle"
+              aria-expanded={expanded}
+              onClick={() => setOpened(expanded ? null : scan)}
+            >
+              {expanded ? "Ẩn kết quả" : "Xem kết quả"}
+            </button>
+          )}
+          <button
+            type="button"
+            className="jp-button staff-scan-refresh"
+            onClick={completed ? rerun : start}
+            disabled={busy}
+          >
+            <RotateCw size={14} aria-hidden="true" />
+            {busy
+              ? "Đang phân tích…"
+              : completed
+                ? "Phân tích lại"
+                : scan || error
+                  ? "Kiểm tra trạng thái phân tích"
+                  : "Phân tích JD"}
+          </button>
+        </div>
+      </div>
       {error && (
         <p className="jp-feedback jp-error" role="alert">
-          {error}
-        </p>
-      )}
-      {!scan && !busy && !error && (
-        <p className="staff-scan-hint">
-          Phân tích nội dung phiên bản đang xem để kiểm tra các điểm cần lưu ý.
+          Phân tích thất bại
         </p>
       )}
       {busy && !scan && (
@@ -125,36 +152,7 @@ function RevisionScan({
           Đang tải phân tích…
         </p>
       )}
-      {scan?.status === "COMPLETED" ? (
-        <details className="staff-ai-report">
-          <summary>
-            Xem báo cáo đầy đủ · {scan.report?.findings.length ?? 0} phát hiện
-            {scan.mode === "stub" ? " · Stub: chưa phân tích AI" : ""}
-            {scan.outdated ? " · Kết quả cần cập nhật" : ""}
-          </summary>
-          <ScanResult scan={scan} audience="staff" />
-        </details>
-      ) : (
-        scan && <ScanResult scan={scan} audience="staff" />
-      )}
-      {scan?.status === "COMPLETED" && (
-        <p className="staff-scan-footnote">
-          Kết quả tham khảo không thay thế quyết định xét duyệt.
-        </p>
-      )}
-      <button
-        type="button"
-        className="jp-button staff-scan-refresh"
-        onClick={start}
-        disabled={busy}
-      >
-        <RotateCw size={14} aria-hidden="true" />
-        {busy
-          ? "Đang phân tích…"
-          : scan || error
-            ? "Kiểm tra trạng thái phân tích"
-            : "Phân tích JD bằng AI"}
-      </button>
+      {scan && (!completed || expanded) && <ScanResult scan={scan} />}
     </div>
   );
 }
