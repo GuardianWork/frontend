@@ -320,11 +320,6 @@
   background: var(--chat-raised);
   line-height: 1.7;
 }
-.legal-chat-generic-note {
-  margin-block: 16px;
-  color: var(--chat-muted);
-  font-size: 13px;
-}
 .legal-chat-copy {
   display: flex;
   align-items: center;
@@ -399,14 +394,6 @@
   background: var(--chat-border);
   color: var(--chat-muted);
   cursor: not-allowed;
-}
-.legal-chat-disclaimer {
-  max-width: 720px;
-  margin: 12px auto 0;
-  color: var(--chat-muted);
-  font-size: 12px;
-  line-height: 1.6;
-  text-align: center;
 }
 @media (prefers-reduced-motion: reduce) {
   .legal-chat :is(button, a, summary, textarea) {

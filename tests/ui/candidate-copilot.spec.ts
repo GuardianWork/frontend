@@ -367,6 +367,11 @@ test("timeline selects each law and keeps historical fallback separate without d
     await expect(answer).toContainText(day.split("-").reverse().join("/"));
   }
   const last = page.getByRole("article", { name: "Phản hồi AI" }).last();
+  await expect(page.getByText(response.warnings[0])).toHaveCount(0);
+  await expect(
+    page.getByText("Hãy bổ sung tình huống hoặc điều khoản để tra cứu lại."),
+  ).toHaveCount(0);
+  await expect(page.locator(".legal-chat-disclaimer")).toHaveCount(0);
   await expect(last.locator(".legal-chat-citations")).toHaveCount(0);
   await expect(last.locator(".legal-history")).toContainText("Điều 163");
   await expect(last.locator(".legal-history")).toContainText("đến trước 01/05/2013");

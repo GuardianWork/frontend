@@ -131,7 +131,7 @@ export function ScanResult({
               <ScanFindingEvidence finding={finding} />
             </article>
           ))}
-          {report.warnings.length > 0 && (
+          {audience === "staff" && report.warnings.length > 0 && (
             <div className="jp-scan-warnings">
               <h4>Lưu ý của báo cáo</h4>
               <ul>
@@ -143,7 +143,7 @@ export function ScanResult({
           )}
         </>
       )}
-      {scan.status === "COMPLETED" && (
+      {audience === "staff" && scan.status === "COMPLETED" && (
         <details className="jp-scan-disclosure">
           <summary>Xem bản nội dung đã phân tích</summary>
           <p>

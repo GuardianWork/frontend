@@ -428,11 +428,6 @@ function CandidateCopilotPage() {
                                 day={exchange.report.asOfDate}
                               />
                             )}
-                            {exchange.report?.status === "INSUFFICIENT_CONTEXT" && (
-                              <p className="legal-chat-generic-note">
-                                Hãy bổ sung tình huống hoặc điều khoản để tra cứu lại.
-                              </p>
-                            )}
                             {!!exchange.report?.citations.length && (
                               <details className="legal-chat-citations">
                                 <summary>
@@ -459,11 +454,6 @@ function CandidateCopilotPage() {
                               references={exchange.report?.historicalReferences}
                               answer={exchange.answer}
                             />
-                            {exchange.report?.warnings.map((warning, index) => (
-                              <p key={index} className="legal-chat-generic-note">
-                                {warning}
-                              </p>
-                            ))}
                           </>
                         )}
                         {exchange.status === "completed" && (
@@ -538,10 +528,6 @@ function CandidateCopilotPage() {
                 </button>
               </div>
             </form>
-            <p className="legal-chat-disclaimer">
-              Nội dung do AI tạo, chỉ mang tính tham khảo. Mỗi câu hỏi cần nêu đầy đủ tình huống.
-              Hiệu lực điều khoản cần được đối chiếu; không thay thế tư vấn của luật sư.
-            </p>
           </footer>
         </section>
       </div>
