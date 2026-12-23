@@ -561,14 +561,12 @@ export function JobWorkspace({
                         {revisionLabels[newestRevision.state]}
                       </p>
                     </div>
-                    <span
-                      hidden={analysisCurrent && !analysis.expanded}
-                      className={`jp-analysis-count${analysisCurrent && currentFindings.length ? " jp-analysis-count--findings" : ""}`}
-                      role={analysis.failed ? "alert" : "status"}
-                    >
-                      {analysisCurrent
-                        ? `${currentFindings.length} phát hiện`
-                        : scanProcessing(analysis.scan)
+                    {!analysisCurrent && (
+                      <span
+                        className="jp-analysis-count"
+                        role={analysis.failed ? "alert" : "status"}
+                      >
+                        {scanProcessing(analysis.scan)
                           ? "Đang phân tích"
                           : analysis.failed
                             ? "Phân tích thất bại"
@@ -577,7 +575,8 @@ export function JobWorkspace({
                               : analysis.scan
                                 ? "Kết quả cần cập nhật"
                                 : "Chưa phân tích"}
-                    </span>
+                      </span>
+                    )}
                   </div>
                   <JobContentView
                     scanTargets={scanTargets}

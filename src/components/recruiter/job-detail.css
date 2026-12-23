@@ -219,10 +219,6 @@
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
-.jp-analysis-count--findings {
-  background: var(--status-warning-ground);
-  color: var(--status-warning-ink);
-}
 .jp-inline-mark {
   padding-block: 2px;
   background: var(--status-warning-ground);

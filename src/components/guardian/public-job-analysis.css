@@ -31,17 +31,3 @@
   font-size: 14px;
   line-height: 1.6;
 }
-.public-job-analysis__report {
-  margin-top: 24px;
-}
-.public-job-analysis__report > summary {
-  min-height: 44px;
-  padding-block: 12px;
-  color: var(--color-accent-deep);
-  cursor: pointer;
-  font-weight: 600;
-}
-.public-job-analysis__report > summary:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}

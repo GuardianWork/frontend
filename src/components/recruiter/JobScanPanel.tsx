@@ -1,10 +1,5 @@
-import {
-  HistoricalReferences,
-  LookupSummary,
-  CitationTimeline,
-  CitationTitle,
-} from "@/components/LegalCitation";
-import { useEffect, useId, useState } from "react";
+import { HistoricalReferences, CitationTimeline, CitationTitle } from "@/components/LegalCitation";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useJobScan } from "@/hooks/useJobScan";
 import { scanProcessing, type ScanView, type ScanFinding } from "@/services/jobScans";
@@ -38,7 +33,15 @@ export function ScanFindingEvidence({ finding }: { finding: ScanFinding }) {
   );
 }
 
-export function ScanResult({ scan, outdated = false }: { scan: ScanView; outdated?: boolean }) {
+export function ScanResult({
+  scan,
+  outdated = false,
+  editorMode = false,
+}: {
+  scan: ScanView;
+  outdated?: boolean;
+  editorMode?: boolean;
+}) {
   if (scan.status !== "COMPLETED")
     return (
       <p role="status" className="jp-scan-status">
@@ -46,6 +49,15 @@ export function ScanResult({ scan, outdated = false }: { scan: ScanView; outdate
       </p>
     );
   const report = scan.report;
+  // Current read-only descriptions render each finding beside its passage.
+  if (
+    report?.findings.length &&
+    !editorMode &&
+    !outdated &&
+    !scan.outdated &&
+    scan.mode === "crawler"
+  )
+    return null;
   return (
     <div className="jp-scan-result">
       {scan.mode === "stub" && (
@@ -58,26 +70,22 @@ export function ScanResult({ scan, outdated = false }: { scan: ScanView; outdate
           Kết quả thuộc phiên bản nội dung hoặc dữ liệu phân tích trước đó
         </p>
       )}
-      <div role="status" className="jp-scan-status">
-        <strong>{report ? scanOutcomeLabels[report.outcome] : states[scan.status]}</strong>
-        {report && <span>{report.findings.length} phát hiện</span>}
-      </div>
-      {report && (
-        <>
-          <LookupSummary document={report.document} />
-          {report.findings.map((finding, index) => (
-            <article className="jp-scan-finding" key={index}>
-              <div className="jp-scan-finding-heading">
-                <h4>Phát hiện {index + 1}</h4>
-                <span className={`jp-scan-severity jp-scan-severity-${finding.severity}`}>
-                  Mức độ: {scanSeverityLabels[finding.severity]}
-                </span>
-              </div>
-              <ScanFindingEvidence finding={finding} />
-            </article>
-          ))}
-        </>
+      {!report?.findings.length && (
+        <div role="status" className="jp-scan-status">
+          <strong>{report ? scanOutcomeLabels[report.outcome] : states[scan.status]}</strong>
+        </div>
       )}
+      {report?.findings.map((finding, index) => (
+        <article className="jp-scan-finding" key={index}>
+          <div className="jp-scan-finding-heading">
+            <h4>Phát hiện {index + 1}</h4>
+            <span className={`jp-scan-severity jp-scan-severity-${finding.severity}`}>
+              Mức độ: {scanSeverityLabels[finding.severity]}
+            </span>
+          </div>
+          <ScanFindingEvidence finding={finding} />
+        </article>
+      ))}
     </div>
   );
 }
@@ -144,7 +152,6 @@ export function JobScanPanel({
     localEdits ||
     Boolean(scan?.outdated) ||
     resultRevisionVersion !== revisionVersion;
-  const reportId = useId();
   const [expandedScan, setExpandedScan] = useState<ScanView | null>(null);
   const completed = scan?.status === "COMPLETED";
   const failed = !!error || scan?.status === "FAILED";
@@ -163,7 +170,6 @@ export function JobScanPanel({
       type="button"
       className="jp-button jp-scan-toggle"
       aria-expanded={expanded}
-      aria-controls={reportId}
       onClick={() => setExpandedScan(expanded ? null : scan)}
     >
       {expanded ? "Ẩn kết quả" : "Xem kết quả"}
@@ -196,10 +202,8 @@ export function JobScanPanel({
       )}
     </div>
   );
-  const reportDetails = completed && (
-    <div id={reportId} hidden={!expanded}>
-      {expanded && <ScanResult scan={scan} outdated={outdated} />}
-    </div>
+  const reportDetails = expanded && (
+    <ScanResult scan={scan} outdated={outdated} editorMode={editorMode} />
   );
   if (!resultTarget || !actionTarget) return null;
   if (editorMode) {
@@ -216,22 +220,20 @@ export function JobScanPanel({
       if (outdated) return "Kết quả thuộc phiên bản trước. Hãy phân tích lại.";
       if (processing) return states[scan.status] + "…";
       if (scan.mode === "stub") return "Chế độ thử nghiệm — chưa thực hiện phân tích AI";
-      if (!scan.report) return states[scan.status];
-      if (!expanded) return "Đã phân tích.";
-      return (
-        scanOutcomeLabels[scan.report.outcome] + " · " + scan.report.findings.length + " phát hiện"
-      );
+      return "Đã phân tích.";
     }
     return (
       <>
         {createPortal(actions, actionTarget)}
         {createPortal(
           <div className={showReport ? "jp-scan-full-report" : undefined}>
-            <div className="jp-editor-analysis-status">
-              <span role={error && !localEdits && autoReady ? "alert" : "status"}>
-                {editorMessage()}
-              </span>
-            </div>
+            {!(showReport && expanded) && (
+              <div className="jp-editor-analysis-status">
+                <span role={error && !localEdits && autoReady ? "alert" : "status"}>
+                  {editorMessage()}
+                </span>
+              </div>
+            )}
             {showReport && reportDetails}
           </div>,
           resultTarget,
